@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-const SITE_ORIGIN = "https://globaltechtools.com";
+const SITE_ORIGIN = "https://global.techtoolss.workers.dev";
 const ROOT_DIR = process.cwd();
 const OUTPUT_FILE = path.join(ROOT_DIR, "public", "sitemap.xml");
 
