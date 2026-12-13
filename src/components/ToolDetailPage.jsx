@@ -1,567 +1,360 @@
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
 import {
-  Activity,
-  AlignLeft,
-  AppWindow,
   ArrowLeft,
-  ArrowUpRight,
-  BarChart3,
-  Binary,
-  BookOpen,
-  Braces,
-  Cake,
-  CalendarClock,
-  CalendarRange,
-  CaseSensitive,
-  Check,
-  Clock,
-  Code,
-  Code2,
-  Coins,
-  Contact,
-  Contrast,
-  CopyCheck,
-  Cpu,
-  Crop,
-  Database,
-  DollarSign,
-  Droplets,
-  Eraser,
-  FileCode2,
-  FileEdit,
-  FileImage,
-  FileJson2,
-  FilePlus,
-  FilePlus2,
-  FileSearch,
-  FileText,
-  Fingerprint,
-  Frame,
-  Fuel,
-  GitCompare,
-  Globe,
-  GraduationCap,
-  Hash,
-  HeartPulse,
-  Home,
-  ImagePlus,
-  KeyRound,
-  Landmark,
+  ArrowRight,
+  Bookmark,
+  CheckCircle2,
+  HelpCircle,
   Layers,
-  Link2,
-  ListChecks,
-  Lock,
-  Mail,
-  MapPin,
-  Maximize2,
-  MessageSquarePlus,
-  Monitor,
-  Music,
-  Palette,
-  Percent,
-  PiggyBank,
-  Pilcrow,
-  Pipette,
-  Printer,
-  QrCode,
-  Radio,
-  Ratio,
-  Receipt,
-  RefreshCw,
-  Regex,
-  Replace,
-  RotateCw,
-  Ruler,
-  Scale,
-  Scissors,
-  Search,
-  Server,
   Share2,
-  Shield,
-  ShieldAlert,
-  ShieldCheck,
-  Shuffle,
-  Sliders,
-  Sparkles,
-  Stamp,
-  Tag,
-  Timer,
-  TrendingUp,
-  UserCheck,
-  Video,
-  Volume2,
-  Wand2,
-  Wifi,
-  Wrench,
-  Zap,
 } from "lucide-react";
-import TextToolsWorkspace from "./tools/TextToolsWorkspace";
+import ToolIcon from "./ToolIcon";
+import CalculatorToolsWorkspace from "./tools/CalculatorToolsWorkspace";
 import DeveloperToolsWorkspace from "./tools/DeveloperToolsWorkspace";
-import QrToolsWorkspace from "./tools/QrToolsWorkspace";
 import ImageToolsWorkspace from "./tools/ImageToolsWorkspace";
 import PdfToolsWorkspace from "./tools/PdfToolsWorkspace";
-import CalculatorToolsWorkspace from "./tools/CalculatorToolsWorkspace";
+import QrToolsWorkspace from "./tools/QrToolsWorkspace";
 import SeoMediaAiWorkspaces from "./tools/SeoMediaAiWorkspaces";
-import AffiliateBanner from "./AffiliateBanner";
+import TextToolsWorkspace from "./tools/TextToolsWorkspace";
 
-const TOOL_ICON_MAP = {
-  FilePlus2,
-  Maximize2,
-  Pilcrow,
-  Braces,
-  QrCode,
-  Wand2,
-  Landmark,
-  Search,
-  Sliders,
-  CaseSensitive,
-  Cake,
-  KeyRound,
-  CopyCheck,
-  Percent,
-  Binary,
-  Link2,
-  Wifi,
-  Fingerprint,
-  ImagePlus,
-  FileSearch,
-  Replace,
-  Ratio,
-  BarChart3,
-  ShieldCheck,
-  Receipt,
-  TrendingUp,
-  MessageSquarePlus,
-  FileJson2,
-  GitCompare,
-  Code,
-  Clock,
-  Palette,
-  AlignLeft,
-  CalendarRange,
-  Activity,
-  Share2,
-  Scissors,
-  FileImage,
-  RotateCw,
-  Crop,
-  Pipette,
-  FileCode2,
-  Scale,
-  Tag,
-  Coins,
-  Regex,
-  FileText,
-  CalendarClock,
-  Shield,
-  Code2,
-  Cpu,
-  Sparkles,
-  Hash,
-  FileEdit,
-  UserCheck,
-  Stamp,
-  Contrast,
-  Volume2,
-  BookOpen,
-  Eraser,
-  Database,
-  Lock,
-  Monitor,
-  Home,
-  PiggyBank,
-  DollarSign,
-  GraduationCap,
-  Contact,
-  Mail,
-  Globe,
-  Youtube: Video,
-  FilePlus,
-  AppWindow,
-  RefreshCw,
-  Printer,
-  ListChecks,
-  Radio,
-  Shuffle,
-  Server,
-  ShieldAlert,
-  Fuel,
-  Timer,
-  Ruler,
-  Layers,
-  Music,
-  Frame,
-  Zap,
-  Droplets,
-  HeartPulse,
-  MapPin,
-};
+function getLocalizedText(field, activeLang, fallback = "") {
+  if (!field) return fallback;
+  if (typeof field === "string") return field;
+  return field[activeLang] || field.en || field.hi || fallback;
+}
+
+function getStringList(field, activeLang) {
+  const raw = field?.[activeLang] || field?.en || field;
+  if (Array.isArray(raw)) {
+    return raw.map((item) => getLocalizedText(item, activeLang, "")).filter(Boolean);
+  }
+  return [];
+}
+
+function getFaqs(tool, activeLang) {
+  const raw = tool?.faqs?.[activeLang] || tool?.faqs?.en || tool?.faq || [];
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((item) => ({
+      q: getLocalizedText(item?.q || item?.question, activeLang, ""),
+      a: getLocalizedText(item?.a || item?.answer, activeLang, ""),
+    }))
+    .filter((item) => item.q || item.a);
+}
+
+function renderWorkspace(tool, lang) {
+  const cat = String(tool?.category || "").toLowerCase();
+  const id = String(tool?.id || "").toLowerCase();
+
+  if (cat.includes("calc") || id.includes("calc") || id.includes("emi") || id.includes("gst")) {
+    return <CalculatorToolsWorkspace tool={tool} lang={lang} />;
+  }
+  if (
+    cat.includes("dev") ||
+    id.includes("json") ||
+    id.includes("base64") ||
+    id.includes("uuid") ||
+    id.includes("hash") ||
+    id.includes("regex") ||
+    id.includes("css") ||
+    id.includes("html")
+  ) {
+    return <DeveloperToolsWorkspace tool={tool} lang={lang} />;
+  }
+  if (cat.includes("img") || cat.includes("image") || id.includes("image") || id.includes("resize") || id.includes("compress")) {
+    return <ImageToolsWorkspace tool={tool} lang={lang} />;
+  }
+  if (cat.includes("pdf") || id.includes("pdf")) {
+    return <PdfToolsWorkspace tool={tool} lang={lang} />;
+  }
+  if (cat.includes("qr") || id.includes("qr") || id.includes("barcode")) {
+    return <QrToolsWorkspace tool={tool} lang={lang} />;
+  }
+  if (
+    cat.includes("seo") ||
+    cat.includes("ai") ||
+    cat.includes("media") ||
+    id.includes("seo") ||
+    id.includes("meta") ||
+    id.includes("ai")
+  ) {
+    return <SeoMediaAiWorkspaces tool={tool} lang={lang} />;
+  }
+  return <TextToolsWorkspace tool={tool} lang={lang} />;
+}
 
 export default function ToolDetailPage({
   tool,
   allTools = [],
   categories = [],
   lang = "en",
+  theme = "light",
   text = {},
   isFavorite = false,
   onToggleFavorite,
-  onTrackAffiliate,
   onBackHome,
   onSelectTool,
 }) {
+  const activeLang = lang === "hi" ? "hi" : "en";
+  const isHi = activeLang === "hi";
   const [copied, setCopied] = useState(false);
 
-  useEffect(() => {
-    setCopied(false);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }, [tool?.id]);
+  const categoryName = useMemo(() => {
+    if (!tool?.category) return "";
+    const found = (Array.isArray(categories) ? categories : []).find((c) => c.id === tool.category);
+    if (!found) return tool.category;
+    return getLocalizedText(found.name, activeLang, found.id);
+  }, [tool, categories, activeLang]);
 
-  if (!tool) return null;
+  const relatedTools = useMemo(() => {
+    if (!tool || !Array.isArray(allTools)) return [];
+    const sameCategory = allTools.filter((t) => t && t.id !== tool.id && t.category === tool.category);
+    const others = allTools.filter((t) => t && t.id !== tool.id && t.category !== tool.category);
+    return [...sameCategory, ...others].slice(0, 6);
+  }, [tool, allTools]);
 
-  const activeLang = lang === "hi" ? "hi" : "en";
-  const safeAllTools = Array.isArray(allTools) ? allTools : [];
-  const safeCategories = Array.isArray(categories) ? categories : [];
+  if (!tool) {
+    return (
+      <main className="section" data-theme={theme}>
+        <div className="container">
+          <button type="button" className="back-btn" onClick={() => onBackHome?.()}>
+            <ArrowLeft size={16} />
+            <span>{text?.backHome || (isHi ? "होम पर वापस जाएं" : "Back to Home")}</span>
+          </button>
+          <div className="info-card">
+            <h2>{isHi ? "टूल नहीं मिला" : "Tool Not Found"}</h2>
+            <p>
+              {isHi
+                ? "यह टूल उपलब्ध नहीं है या हटा दिया गया है।"
+                : "This tool is unavailable or could not be found."}
+            </p>
+          </div>
+        </div>
+      </main>
+    );
+  }
 
-  const categoryObj = safeCategories.find((c) => c.id === tool.category);
-  const categoryName = categoryObj
-    ? categoryObj.name?.[activeLang] || categoryObj.name?.en || tool.category
-    : tool.category;
+  const name = getLocalizedText(tool.name, activeLang, tool.id);
+  const desc = getLocalizedText(tool.desc || tool.description, activeLang, "");
+  const howToUse = getStringList(tool.howToUse || tool.instructions, activeLang);
+  const features = getStringList(tool.features, activeLang);
+  const faqs = getFaqs(tool, activeLang);
 
-  const toolName = tool.name?.[activeLang] || tool.name?.en || tool.id;
-  const toolDesc = tool.desc?.[activeLang] || tool.desc?.en || "";
-  const toolBadge = tool.badge?.[activeLang] || tool.badge?.en || "";
-
-  const relatedTools = safeAllTools
-    .filter((t) => t.id !== tool.id && (t.category === tool.category || t.section === tool.section))
-    .slice(0, 3);
-
-  const ToolIcon = TOOL_ICON_MAP[tool.icon] || Wrench;
-
-  const handleCopy = async (value) => {
-    if (!value) return;
+  const handleShare = async () => {
+    const url = window.location.href;
     try {
-      await navigator.clipboard.writeText(value);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
+      if (navigator.share) {
+        await navigator.share({ title: name, text: desc, url });
+        return;
+      }
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 2000);
+      }
     } catch {
-      setCopied(false);
-    }
-  };
-
-  const renderWorkspace = () => {
-    switch (tool.id) {
-      case "word-counter":
-      case "text-case-converter":
-      case "duplicate-line-remover":
-      case "text-find-replace":
-      case "text-diff-checker":
-      case "lorem-ipsum-generator":
-      case "text-to-speech-reader":
-      case "readability-checker":
-      case "invisible-char-cleaner":
-      case "word-frequency-counter":
-      case "binary-morse-translator":
-      case "random-list-picker":
-      case "palindrome-anagram-checker":
-      case "text-reverser-upside":
-      case "prefix-suffix-lines":
-        return (
-          <TextToolsWorkspace
-            key={tool.id}
-            toolId={tool.id}
-            lang={activeLang}
-            text={text}
-            copied={copied}
-            onCopy={handleCopy}
-          />
-        );
-
-      case "json-formatter":
-      case "password-generator":
-      case "base64-tool":
-      case "uuid-hash-generator":
-      case "jwt-decoder":
-      case "url-encoder":
-      case "csv-to-json":
-      case "json-to-csv":
-      case "html-entity-encoder":
-      case "unix-timestamp-converter":
-      case "number-base-converter":
-      case "regex-tester":
-      case "markdown-editor":
-      case "css-gradient-generator":
-      case "cron-expression-parser":
-      case "sql-formatter":
-      case "chmod-calculator":
-      case "query-string-parser":
-      case "browser-device-info":
-      case "yaml-json-converter":
-      case "http-status-reference":
-      case "password-strength-checker":
-      case "json-diff-comparer":
-      case "js-css-minifier":
-      case "color-rgb-to-hex":
-      case "json-escape-unescape":
-      case "user-agent-parser":
-        return (
-          <DeveloperToolsWorkspace
-            key={tool.id}
-            toolId={tool.id}
-            lang={activeLang}
-            text={text}
-            copied={copied}
-            onCopy={handleCopy}
-          />
-        );
-
-      case "qr-generator":
-      case "wifi-qr-generator":
-      case "whatsapp-qr-generator":
-      case "upi-qr-generator":
-      case "vcard-qr-generator":
-      case "email-sms-qr-generator":
-      case "location-map-qr":
-        return <QrToolsWorkspace key={tool.id} toolId={tool.id} lang={activeLang} text={text} />;
-
-      case "image-resizer":
-      case "image-converter":
-      case "aspect-ratio-calculator":
-      case "image-compressor":
-      case "hex-rgb-converter":
-      case "image-cropper":
-      case "image-color-picker":
-      case "image-to-base64":
-      case "svg-to-png":
-      case "exam-photo-resizer":
-      case "image-watermark-tool":
-      case "color-contrast-checker":
-      case "favicon-generator":
-      case "image-flip-rotator":
-      case "aspect-dpi-calculator":
-      case "image-grayscale-sepia":
-      case "image-border-framer":
-      case "palette-shades-generator":
-        return (
-          <ImageToolsWorkspace
-            key={tool.id}
-            toolId={tool.id}
-            lang={activeLang}
-            text={text}
-            copied={copied}
-            onCopy={handleCopy}
-          />
-        );
-
-      case "pdf-merger":
-      case "pdf-inspector":
-      case "pdf-splitter":
-      case "images-to-pdf":
-      case "pdf-rotator":
-      case "pdf-page-numbers":
-      case "pdf-metadata-editor":
-      case "pdf-watermark-stamp":
-      case "pdf-blank-page-adder":
-      case "pdf-reverse-pages":
-      case "pdf-page-deleter":
-        return <PdfToolsWorkspace key={tool.id} toolId={tool.id} lang={activeLang} text={text} />;
-
-      case "emi-calculator":
-      case "age-calculator":
-      case "percentage-calculator":
-      case "gst-calculator":
-      case "sip-calculator":
-      case "date-difference-calculator":
-      case "bmi-calorie-calculator":
-      case "unit-converter":
-      case "compound-interest-calc":
-      case "discount-margin-calc":
-      case "tip-bill-splitter":
-      case "mortgage-calculator":
-      case "fd-rd-calculator":
-      case "salary-hourly-converter":
-      case "gpa-cgpa-converter":
-      case "timezone-converter":
-      case "fuel-trip-calculator":
-      case "roman-numeral-converter":
-      case "pomodoro-timer":
-      case "electricity-bill-calc":
-      case "water-intake-calc":
-      case "ovulation-cycle-estimator":
-      case "stopwatch-lap-timer":
-        return (
-          <CalculatorToolsWorkspace key={tool.id} toolId={tool.id} lang={activeLang} text={text} />
-        );
-
-      case "meta-tag-preview":
-      case "url-slug-generator":
-      case "keyword-density-checker":
-      case "audio-bitrate-guide":
-      case "ai-prompt-helper":
-      case "utm-link-builder":
-      case "open-graph-generator":
-      case "robots-txt-generator":
-      case "schema-markup-generator":
-      case "ai-token-counter":
-      case "ai-image-prompt-builder":
-      case "audio-wav-trimmer":
-      case "hreflang-tag-generator":
-      case "youtube-thumbnail-preview":
-      case "serp-pixel-checker":
-      case "ai-system-prompt-library":
-      case "ai-flashcard-maker":
-      case "bpm-tap-tempo-calc":
-      case "canonical-tag-generator":
-      case "video-aspect-safe-zone":
-      case "ai-email-prompt-builder":
-        return (
-          <SeoMediaAiWorkspaces
-            key={tool.id}
-            toolId={tool.id}
-            lang={activeLang}
-            text={text}
-            copied={copied}
-            onCopy={handleCopy}
-          />
-        );
-
-      default:
-        return null;
+      // Ignore share errors
     }
   };
 
   return (
-    <main className="section">
+    <main className="section" data-theme={theme}>
       <div className="container">
         <div className="action-row" style={{ marginBottom: "18px" }}>
-          <button type="button" className="back-btn" style={{ marginBottom: 0 }} onClick={onBackHome}>
+          <button
+            type="button"
+            className="back-btn"
+            style={{ marginBottom: 0 }}
+            onClick={() => onBackHome?.()}
+          >
             <ArrowLeft size={16} />
-            <span>{text.backToHome || (activeLang === "hi" ? "होम पर वापस जाएं" : "Back to Home")}</span>
+            <span>{text?.backHome || (isHi ? "होम पर वापस जाएं" : "Back to Home")}</span>
           </button>
 
-          {typeof onToggleFavorite === "function" && (
+          {typeof onToggleFavorite === "function" && tool.id && (
             <button
               type="button"
               className={isFavorite ? "submit-btn" : "clear-btn"}
               onClick={() => onToggleFavorite(tool.id)}
-              aria-pressed={isFavorite}
             >
+              <Bookmark size={15} />
               <span>
                 {isFavorite
-                  ? activeLang === "hi"
-                    ? "पसंदीदा में सेव है"
-                    : "Saved to Favourites"
-                  : activeLang === "hi"
+                  ? isHi
+                    ? "पसंदीदा में सेव्ड"
+                    : "Saved in Favorites"
+                  : isHi
                   ? "पसंदीदा में सेव करें"
-                  : "Save Tool"}
+                  : "Save Favorite"}
               </span>
             </button>
           )}
+
+          <button type="button" className="clear-btn" onClick={handleShare}>
+            <Share2 size={15} />
+            <span>
+              {copied
+                ? isHi
+                  ? "लिंक कॉपी हुआ"
+                  : "Link Copied"
+                : isHi
+                ? "शेयर करें"
+                : "Share"}
+            </span>
+          </button>
         </div>
 
-        <div className="detail-header">
+        <header className="detail-header">
           <div className="tool-top">
-            <span className="tool-tag">{categoryName}</span>
-            <span className="tool-badge">{toolBadge}</span>
+            <span
+              className="tool-tag"
+              style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
+            >
+              <ToolIcon tool={tool} categoryId={tool.category} size={15} />
+              <span>{categoryName || tool.category}</span>
+            </span>
+            <span className="tool-badge">
+              {isHi ? "ब्राउज़र टूल" : "Browser Utility"}
+            </span>
           </div>
-          <h1 style={{ display: "inline-flex", alignItems: "center", gap: "10px" }}>
-            <ToolIcon size={28} />
-            <span>{toolName}</span>
-          </h1>
-          <p>{toolDesc}</p>
-        </div>
+          <h1>{name}</h1>
+          {desc && <p>{desc}</p>}
+        </header>
 
-        <div className="info-card tool-workspace-card">{renderWorkspace()}</div>
+        <section
+          className="info-card tool-workspace-card"
+          aria-label={isHi ? "टूल वर्कस्पेस" : "Tool Workspace"}
+        >
+          {renderWorkspace(tool, activeLang)}
+        </section>
 
         <div className="detail-grid">
-          <div className="info-card">
-            <h2>{text.instructionsTitle || (activeLang === "hi" ? "उपयोग कैसे करें" : "How to Use")}</h2>
-            <ol className="detail-list">
-              {(tool.instructions?.[activeLang] || tool.instructions?.en || []).map((item, idx) => (
-                <li key={idx}>{item}</li>
-              ))}
-            </ol>
-          </div>
-
-          <div className="info-card">
-            <h2>{text.featuresTitle || (activeLang === "hi" ? "मुख्य विशेषताएं" : "Features")}</h2>
-            <ul className="detail-list">
-              {(tool.features?.[activeLang] || tool.features?.en || []).map((item, idx) => (
-                <li key={idx}>
-                  <Check size={15} className="inline-icon" /> {item}
+          <article className="info-card">
+            <div className="tool-top">
+              <span className="tool-tag">
+                <Layers size={14} className="inline-icon" />{" "}
+                <span>{isHi ? "कैसे उपयोग करें" : "How to Use"}</span>
+              </span>
+            </div>
+            <h2>{isHi ? "उपयोग के चरण" : "Step-by-Step Guide"}</h2>
+            {howToUse.length > 0 ? (
+              <ol className="detail-list">
+                {howToUse.map((step, idx) => (
+                  <li key={`${tool.id}-step-${idx}`}>{step}</li>
+                ))}
+              </ol>
+            ) : (
+              <ol className="detail-list">
+                <li>
+                  {isHi
+                    ? "ऊपर दिए गए इनपुट बॉक्स या फ़ाइल अपलोड में अपना डेटा डालें।"
+                    : "Enter your input text, values, or file in the workspace above."}
                 </li>
-              ))}
-            </ul>
+                <li>
+                  {isHi
+                    ? "ज़रूरी विकल्प चुनें और प्रोसेस/जनरेट बटन दबाएं।"
+                    : "Choose your options and run the action."}
+                </li>
+                <li>
+                  {isHi
+                    ? "परिणाम का प्रिव्यू देखें, कॉपी करें या डाउनलोड करें।"
+                    : "Review the output preview, then copy or download."}
+                </li>
+              </ol>
+            )}
+          </article>
 
-            <h2 style={{ marginTop: "20px" }}>
-              {text.limitationsTitle || (activeLang === "hi" ? "सीमाएं और ज़रूरी बातें" : "Limitations & Notes")}
-            </h2>
-            <ul className="detail-list">
-              {(tool.limitations?.[activeLang] || tool.limitations?.en || []).map((item, idx) => (
-                <li key={idx}>{item}</li>
-              ))}
-            </ul>
-          </div>
+          <article className="info-card">
+            <div className="tool-top">
+              <span className="tool-tag">
+                <CheckCircle2 size={14} className="inline-icon" />{" "}
+                <span>{isHi ? "मुख्य विशेषताएं" : "Key Features"}</span>
+              </span>
+            </div>
+            <h2>{isHi ? "टूल की खूबियां" : "What This Tool Offers"}</h2>
+            {features.length > 0 ? (
+              <ul className="detail-list">
+                {features.map((feat, idx) => (
+                  <li key={`${tool.id}-feat-${idx}`}>{feat}</li>
+                ))}
+              </ul>
+            ) : (
+              <ul className="detail-list">
+                <li>
+                  {isHi
+                    ? "तेज़ और सीधा ब्राउज़र इंटरफ़ेस।"
+                    : "Fast, straightforward browser interface."}
+                </li>
+                <li>
+                  {isHi
+                    ? "मोबाइल, टैबलेट और डेस्कटॉप पर रिस्पॉन्सिव लेआउट।"
+                    : "Responsive layout across mobile, tablet, and desktop."}
+                </li>
+                <li>
+                  {isHi
+                    ? "कॉपी, रीसेट और शेयर करने की सुविधा।"
+                    : "Quick copy, reset, and sharing actions."}
+                </li>
+              </ul>
+            )}
+          </article>
         </div>
 
-        {tool.faqs?.length > 0 && (
-          <div className="info-card" style={{ marginTop: "20px" }}>
-            <h2>{text.faqTitle || (activeLang === "hi" ? "अक्सर पूछे जाने वाले प्रश्न" : "Frequently Asked Questions")}</h2>
-            {tool.faqs.map((faq, idx) => (
-              <div key={idx} className="faq-item">
-                <h3>{faq.q?.[activeLang] || faq.q?.en || ""}</h3>
-                <p>{faq.a?.[activeLang] || faq.a?.en || ""}</p>
+        {faqs.length > 0 && (
+          <section className="section" aria-label={isHi ? "अक्सर पूछे जाने वाले प्रश्न" : "FAQs"}>
+            <article className="info-card">
+              <div className="tool-top">
+                <span className="tool-tag">
+                  <HelpCircle size={14} className="inline-icon" />{" "}
+                  <span>{isHi ? "सामान्य प्रश्न" : "FAQ"}</span>
+                </span>
               </div>
-            ))}
-          </div>
+              <h2>{isHi ? "अक्सर पूछे जाने वाले प्रश्न" : "Frequently Asked Questions"}</h2>
+              <div>
+                {faqs.map((item, idx) => (
+                  <div key={`${tool.id}-faq-${idx}`} className="faq-item">
+                    {item.q && <h3>{item.q}</h3>}
+                    {item.a && <p>{item.a}</p>}
+                  </div>
+                ))}
+              </div>
+            </article>
+          </section>
         )}
 
-        <AffiliateBanner
-          lang={activeLang}
-          toolId={tool.id}
-          category={tool.category}
-          onTrackClick={onTrackAffiliate}
-        />
-
         {relatedTools.length > 0 && (
-          <div style={{ marginTop: "32px" }}>
+          <section className="section" aria-label={isHi ? "संबंधित टूल्स" : "Related Tools"}>
             <div className="section-header">
-              <h2>{text.relatedToolsTitle || (activeLang === "hi" ? "संबंधित टूल्स" : "Related Tools")}</h2>
+              <h2>{isHi ? "संबंधित टूल्स" : "Related Tools"}</h2>
             </div>
             <div className="grid-tools">
-              {relatedTools.map((rel) => {
-                const relCatObj = safeCategories.find((c) => c.id === rel.category);
-                const relCategoryName = relCatObj
-                  ? relCatObj.name?.[activeLang] || relCatObj.name?.en || rel.category
-                  : rel.category;
-
-                return (
-                  <article key={rel.id} className="tool-card">
-                    <div>
-                      <div className="tool-top">
-                        <span className="tool-tag">{relCategoryName}</span>
-                        <span className="tool-badge">
-                          {rel.badge?.[activeLang] || rel.badge?.en || ""}
-                        </span>
-                      </div>
-                      <h3>{rel.name?.[activeLang] || rel.name?.en || rel.id}</h3>
-                      <p>{rel.desc?.[activeLang] || rel.desc?.en || ""}</p>
+              {relatedTools.map((rel) => (
+                <article key={rel.id} className="tool-card">
+                  <div>
+                    <div className="tool-top">
+                      <span className="tool-tag">
+                        <ToolIcon tool={rel} categoryId={rel.category} size={14} />{" "}
+                        <span>{rel.category}</span>
+                      </span>
                     </div>
-                    <a
-                      href={`/tools/${rel.id}`}
-                      className="tool-link"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        onSelectTool?.(rel);
-                      }}
-                    >
-                      <span>{text.openTool || (activeLang === "hi" ? "टूल खोलें" : "Open Tool")}</span>
-                      <ArrowUpRight size={16} />
-                    </a>
-                  </article>
-                );
-              })}
+                    <h3>{getLocalizedText(rel.name, activeLang, rel.id)}</h3>
+                    <p>{getLocalizedText(rel.desc, activeLang, "")}</p>
+                  </div>
+                  <a
+                    href={`/tools/${rel.id}`}
+                    className="tool-link"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onSelectTool?.(rel);
+                    }}
+                  >
+                    <span>{text?.openTool || (isHi ? "टूल खोलें" : "Open Tool")}</span>
+                    <ArrowRight size={16} />
+                  </a>
+                </article>
+              ))}
             </div>
-          </div>
+          </section>
         )}
       </div>
     </main>

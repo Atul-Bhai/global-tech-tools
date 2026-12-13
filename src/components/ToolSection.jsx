@@ -1,4 +1,6 @@
 import { ArrowUpRight } from "lucide-react";
+import ToolIcon from "./ToolIcon";
+import StatusState from "./StatusState";
 
 export default function ToolSection({
   id,
@@ -15,6 +17,7 @@ export default function ToolSection({
   onToggleFavorite,
 }) {
   const activeLang = lang === "hi" ? "hi" : "en";
+  const isHi = activeLang === "hi";
   const safeTools = Array.isArray(tools) ? tools : [];
   const safeCategories = Array.isArray(categories) ? categories : [];
   const recentSet = new Set(Array.isArray(recentToolIds) ? recentToolIds : []);
@@ -28,7 +31,7 @@ export default function ToolSection({
   );
 
   return (
-    <section id={id} className="section">
+    <section id={id} className="section" aria-label={title || "Tools"}>
       <div className="container">
         <div className="section-header">
           <h2>{title}</h2>
@@ -36,9 +39,11 @@ export default function ToolSection({
         </div>
 
         {safeTools.length === 0 ? (
-          <div className="empty-state">
-            <p>{emptyText}</p>
-          </div>
+          <StatusState
+            variant="empty"
+            title={isHi ? "कोई टूल नहीं मिला" : "No Matching Tools Found"}
+            description={emptyText}
+          />
         ) : (
           <div className="grid-tools">
             {safeTools.map((tool) => {
@@ -54,28 +59,33 @@ export default function ToolSection({
                 typeof tool.badge === "object"
                   ? tool.badge?.[activeLang] || tool.badge?.en || ""
                   : tool.badge || "";
+
               const isRecent = recentSet.has(tool.id);
               const isFavorite = favoriteSet.has(tool.id);
+              const badgeText =
+                toolBadge ||
+                (isFavorite
+                  ? isHi
+                    ? "पसंदीदा"
+                    : "Saved"
+                  : isRecent
+                  ? isHi
+                    ? "हाल ही में प्रयुक्त"
+                    : "Recent"
+                  : "");
 
               return (
                 <article key={tool.id} className="tool-card">
                   <div>
                     <div className="tool-top">
-                      <span className="tool-tag">
-                        {categoryMap.get(tool.category) || tool.category}
+                      <span
+                        className="tool-tag"
+                        style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
+                      >
+                        <ToolIcon tool={tool} categoryId={tool.category} size={14} />
+                        <span>{categoryMap.get(tool.category) || tool.category}</span>
                       </span>
-                      <span className="tool-badge">
-                        {toolBadge ||
-                          (isFavorite
-                            ? activeLang === "hi"
-                              ? "पसंदीदा"
-                              : "Saved"
-                            : isRecent
-                            ? activeLang === "hi"
-                              ? "हाल ही में प्रयुक्त"
-                              : "Recent"
-                            : "")}
-                      </span>
+                      {badgeText && <span className="tool-badge">{badgeText}</span>}
                     </div>
                     <h3>{toolName}</h3>
                     <p>{toolDesc}</p>
@@ -103,10 +113,10 @@ export default function ToolSection({
                         aria-pressed={isFavorite}
                       >
                         {isFavorite
-                          ? activeLang === "hi"
+                          ? isHi
                             ? "सेव्ड"
                             : "Saved"
-                          : activeLang === "hi"
+                          : isHi
                           ? "सेव"
                           : "Save"}
                       </button>

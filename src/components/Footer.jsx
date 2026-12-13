@@ -72,6 +72,7 @@ export default function Footer({
   rightsText = "All rights reserved.",
   legal = {},
   lang = "en",
+  theme = "light",
   onOpenLegal,
   onNavigate,
 }) {
@@ -89,7 +90,7 @@ export default function Footer({
   };
 
   return (
-    <footer className="footer">
+    <footer className="footer" data-theme={theme}>
       <div className="container footer-card">
         <div className="footer-brand-col">
           <div className="footer-brand-row">
@@ -133,7 +134,7 @@ export default function Footer({
         <div className="footer-links-col">
           <div className="footer-links">
             <a href="/faq" onClick={(e) => handleLegalClick(e, "faq")}>
-              {legal?.faq || "FAQ"}
+              {legal?.faq || (isHi ? "सामान्य प्रश्न (FAQ)" : "FAQ")}
             </a>
             <a
               href="/privacy-policy"
@@ -148,6 +149,12 @@ export default function Footer({
               {legal?.terms || (isHi ? "नियम व शर्तें" : "Terms & Conditions")}
             </a>
             <a
+              href="/cookie-policy"
+              onClick={(e) => handleLegalClick(e, "cookie-policy")}
+            >
+              {legal?.cookies || (isHi ? "कुकी पॉलिसी" : "Cookie Policy")}
+            </a>
+            <a
               href="/disclaimer"
               onClick={(e) => handleLegalClick(e, "disclaimer")}
             >
@@ -157,13 +164,13 @@ export default function Footer({
               href="/affiliate-disclosure"
               onClick={(e) => handleLegalClick(e, "affiliate-disclosure")}
             >
-              {isHi ? "एफिलिएट डिस्क्लोज़र" : "Affiliate Disclosure"}
+              {legal?.affiliate || (isHi ? "एफिलिएट डिस्क्लोज़र" : "Affiliate Disclosure")}
             </a>
             <a
               href="/help-support"
               onClick={(e) => handleLegalClick(e, "help-support")}
             >
-              {isHi ? "मदद व सपोर्ट" : "Help & Support"}
+              {legal?.help || (isHi ? "मदद व सपोर्ट" : "Help & Support")}
             </a>
             <a href="/sitemap.xml" target="_blank" rel="noreferrer">
               {legal?.sitemap || (isHi ? "साइटमैप" : "Sitemap")}

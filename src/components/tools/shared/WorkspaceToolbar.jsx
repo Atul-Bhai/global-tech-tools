@@ -1,61 +1,79 @@
 import { Check, Copy, Download, RotateCcw } from "lucide-react";
+import { useState } from "react";
 
 export default function WorkspaceToolbar({
-  copyValue = "",
-  copied = false,
   lang = "en",
-  onCopy,
-  onClear,
-  onDownload,
-  clearLabel,
-  copyLabel,
-  copiedLabel,
-  downloadLabel,
+  copyTextValue = "",
+  downloadName = "output.txt",
+  downloadMime = "text/plain;charset=utf-8",
+  onReset,
 }) {
   const isHi = lang === "hi";
-  const resolvedCopyLabel = copyLabel || (isHi ? "रिज़ल्ट कॉपी करें" : "Copy Result");
-  const resolvedCopiedLabel = copiedLabel || (isHi ? "कॉपी हो गया" : "Copied");
-  const resolvedClearLabel = clearLabel || (isHi ? "साफ़ करें" : "Clear");
-  const resolvedDownloadLabel =
-    downloadLabel || (isHi ? "रिज़ल्ट डाउनलोड करें" : "Download Result");
+  const [copied, setCopied] = useState(false);
 
-  const normalizedCopyValue =
-    typeof copyValue === "string"
-      ? copyValue
-      : copyValue == null
-      ? ""
-      : String(copyValue);
+  const handleCopy = async () => {
+    if (!copyTextValue) return;
+    try {
+      await navigator.clipboard.writeText(copyTextValue);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Fallback copy
+      const area = document.createElement("textarea");
+      area.value = copyTextValue;
+      area.setAttribute("readonly", "");
+      area.style.position = "absolute";
+      area.style.left = "-9999px";
+      document.body.appendChild(area);
+      area.select();
+      document.execCommand("copy");
+      document.body.removeChild(area);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    }
+  };
+
+  const handleDownload = () => {
+    if (!copyTextValue) return;
+    const blob = new Blob([copyTextValue], { type: downloadMime });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = downloadName;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
 
   return (
-    <div className="action-row">
-      {typeof onCopy === "function" && (
-        <button
-          type="button"
-          className="submit-btn"
-          disabled={!normalizedCopyValue}
-          onClick={() => onCopy(normalizedCopyValue)}
-        >
+    <div className="action-row" style={{ marginTop: "14px" }}>
+      {copyTextValue ? (
+        <button type="button" className="clear-btn" onClick={handleCopy}>
           {copied ? <Check size={15} /> : <Copy size={15} />}
-          <span>{copied ? resolvedCopiedLabel : resolvedCopyLabel}</span>
+          <span>
+            {copied
+              ? isHi
+                ? "कॉपी हो गया"
+                : "Copied"
+              : isHi
+              ? "कॉपी करें"
+              : "Copy"}
+          </span>
         </button>
-      )}
+      ) : null}
 
-      {typeof onDownload === "function" && (
-        <button
-          type="button"
-          className="clear-btn"
-          disabled={!normalizedCopyValue}
-          onClick={() => onDownload(normalizedCopyValue)}
-        >
-          <Download size={14} />
-          <span>{resolvedDownloadLabel}</span>
+      {copyTextValue ? (
+        <button type="button" className="clear-btn" onClick={handleDownload}>
+          <Download size={15} />
+          <span>{isHi ? "डाउनलोड" : "Download"}</span>
         </button>
-      )}
+      ) : null}
 
-      {typeof onClear === "function" && (
-        <button type="button" className="clear-btn" onClick={onClear}>
-          <RotateCcw size={14} />
-          <span>{resolvedClearLabel}</span>
+      {typeof onReset === "function" && (
+        <button type="button" className="clear-btn" onClick={onReset}>
+          <RotateCcw size={15} />
+          <span>{isHi ? "रीसेट" : "Reset"}</span>
         </button>
       )}
     </div>

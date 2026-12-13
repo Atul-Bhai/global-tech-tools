@@ -1,4 +1,8 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://globaltechtools.com/sitemap.xml
+Disallow: /admin
+Disallow: /admin/
+Disallow: /api/
+
+Sitemap: https://global.techtoolss.workers.dev/sitemap.xml

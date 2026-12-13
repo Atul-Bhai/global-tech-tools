@@ -1,5 +1,7 @@
 import { ArrowRight, BookOpen } from "lucide-react";
 import { BLOG_POSTS } from "../data/toolsData";
+import BlogVisual from "./BlogVisual";
+import StatusState from "./StatusState";
 
 function getLocalizedText(field, activeLang, fallback = "") {
   if (!field) return fallback;
@@ -21,6 +23,7 @@ export default function BlogSection({
   onToggleSaveArticle,
 }) {
   const activeLang = lang === "hi" ? "hi" : "en";
+  const isHi = activeLang === "hi";
   const heading =
     title ??
     text?.blogTitle ??
@@ -49,7 +52,7 @@ export default function BlogSection({
   const savedSet = new Set(Array.isArray(savedArticleIds) ? savedArticleIds : []);
 
   return (
-    <section id={id} className="section">
+    <section id={id} className="section" aria-label={heading}>
       <div className="container">
         <div className="section-header">
           <h2>{heading}</h2>
@@ -57,9 +60,11 @@ export default function BlogSection({
         </div>
 
         {articleList.length === 0 ? (
-          <div className="empty-state">
-            <p>{noPostsMessage}</p>
-          </div>
+          <StatusState
+            variant="empty"
+            title={isHi ? "कोई लेख नहीं मिला" : "No Articles Found"}
+            description={noPostsMessage}
+          />
         ) : (
           <div className="grid-blog">
             {articleList.map((post, index) => {
@@ -73,6 +78,12 @@ export default function BlogSection({
               return (
                 <article key={postId} className="blog-card">
                   <div>
+                    <BlogVisual
+                      category={post.category?.en || postCategory || "Guide"}
+                      label={postCategory || (isHi ? "गाइड" : "Guide")}
+                      index={index}
+                    />
+
                     <div className="tool-top">
                       <span className="blog-meta" style={{ marginBottom: 0 }}>
                         <BookOpen size={14} className="inline-icon" />{" "}

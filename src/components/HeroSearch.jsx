@@ -1,4 +1,5 @@
 import { Search, Sparkles, X } from "lucide-react";
+import HeroVisual from "./HeroVisual";
 
 export default function HeroSearch({
   text = {},
@@ -30,8 +31,8 @@ export default function HeroSearch({
     subtitle ??
     text?.heroSubtitle ??
     (isHi
-      ? "PDF, इमेज, टेक्स्ट, डेवलपर, कैलकुलेटर, QR, SEO, वीडियो-ऑडियो और AI टूल्स एक ही जगह पर खोजें।"
-      : "Find PDF, Image, Text, Developer, Calculator, QR, SEO, Video & Audio, and AI tools in one clean workspace.");
+      ? "PDF, इमेज, टेक्स्ट, डेवलपर, कैलकुलेटर, QR, SEO और AI टूल्स एक ही जगह पर खोजें।"
+      : "Find PDF, Image, Text, Developer, Calculator, QR, SEO, and AI tools in one clean workspace.");
   const searchPlaceholder =
     placeholder ??
     text?.searchPlaceholder ??
@@ -66,7 +67,7 @@ export default function HeroSearch({
   };
 
   return (
-    <section className="hero">
+    <section className="hero" aria-label="Hero and Tool Search">
       <div className="container">
         <div className="hero-badge">
           <Sparkles size={15} />
@@ -104,6 +105,8 @@ export default function HeroSearch({
             <span>{searchLabel}</span>
           </button>
         </form>
+
+        <HeroVisual />
       </div>
     </section>
   );

@@ -14,6 +14,8 @@ import AffiliateBanner from "./components/AffiliateBanner";
 import Footer from "./components/Footer";
 import ToolDetailPage from "./components/ToolDetailPage";
 import LegalPage from "./components/LegalPage";
+import AuthPage from "./pages/AuthPage";
+import AdminLoginPage from "./pages/AdminLoginPage";
 
 const LEGAL_ALIAS_MAP = {
   privacy: "privacy-policy",
@@ -39,6 +41,20 @@ const VALID_NAV_VIEWS = new Set([
   "about",
   "contact",
 ]);
+
+function getSpecialPageFromPath(pathname) {
+  const clean = (pathname.replace(/\/+$/, "") || "/").toLowerCase();
+  if (clean === "/login") return "login";
+  if (clean === "/signup") return "signup";
+  if (clean === "/admin" || clean === "/admin/login") return "admin";
+  return null;
+}
+
+function getNavViewFromPath(pathname) {
+  const clean = (pathname.replace(/\/+$/, "") || "/").toLowerCase().replace(/^\//, "");
+  if (!clean) return "home";
+  return VALID_NAV_VIEWS.has(clean) ? clean : null;
+}
 
 function getToolIdFromPath(pathname) {
   const match = pathname.match(/^\/tools\/([a-z0-9-]+)\/?$/i);
@@ -66,25 +82,59 @@ function getLegalIdFromPath(pathname) {
 function loadSavedSession() {
   try {
     const raw = window.localStorage.getItem("gtt_session_v1");
-    return raw ? JSON.parse(raw) : { user: null, recentToolIds: [], affiliateClicks: [] };
+    const savedUserRaw = window.localStorage.getItem("gtt_user");
+    const parsed = raw
+      ? JSON.parse(raw)
+      : { user: null, recentToolIds: [], affiliateClicks: [] };
+    if (savedUserRaw && !parsed.user) {
+      parsed.user = JSON.parse(savedUserRaw);
+    }
+    return {
+      user: parsed.user || null,
+      recentToolIds: Array.isArray(parsed.recentToolIds) ? parsed.recentToolIds : [],
+      affiliateClicks: Array.isArray(parsed.affiliateClicks) ? parsed.affiliateClicks : [],
+    };
   } catch {
     return { user: null, recentToolIds: [], affiliateClicks: [] };
+  }
+}
+
+function loadSavedLang() {
+  try {
+    const saved = window.localStorage.getItem("gtt_lang");
+    return saved === "hi" ? "hi" : "en";
+  } catch {
+    return "en";
+  }
+}
+
+function loadSavedTheme() {
+  try {
+    const saved = window.localStorage.getItem("gtt_theme");
+    if (saved === "dark" || saved === "light") return saved;
+    if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+      return "dark";
+    }
+    return "light";
+  } catch {
+    return "light";
   }
 }
 
 export default function App() {
   const initialSession = useMemo(() => loadSavedSession(), []);
 
-  const [lang, setLang] = useState("en");
+  const [lang, setLang] = useState(loadSavedLang);
+  const [theme, setTheme] = useState(loadSavedTheme);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
-  const [activeNav, setActiveNav] = useState("home");
+  const [activeNav, setActiveNav] = useState(() =>
+    getNavViewFromPath(window.location.pathname) || "home"
+  );
 
-  const [loginModalOpen, setLoginModalOpen] = useState(false);
-  const [authMode, setAuthMode] = useState("login"); // "login" | "signup" | "account"
-  const [authEmail, setAuthEmail] = useState("");
-  const [authName, setAuthName] = useState("");
-  const [authNotice, setAuthNotice] = useState("");
+  const [specialPage, setSpecialPage] = useState(() =>
+    getSpecialPageFromPath(window.location.pathname)
+  );
   const [sessionData, setSessionData] = useState(initialSession);
 
   const [selectedToolId, setSelectedToolId] = useState(() =>
@@ -99,17 +149,39 @@ export default function App() {
 
   useEffect(() => {
     try {
+      window.localStorage.setItem("gtt_lang", lang);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [lang]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("gtt_theme", theme);
+    } catch {
+      // Ignore storage errors
+    }
+    document.documentElement.setAttribute("data-theme", theme);
+    document.documentElement.classList.toggle("dark", theme === "dark");
+  }, [theme]);
+
+  useEffect(() => {
+    try {
       window.localStorage.setItem("gtt_session_v1", JSON.stringify(sessionData));
     } catch {
-      // Ignore storage quota/privacy errors
+      // Ignore storage errors
     }
   }, [sessionData]);
 
   useEffect(() => {
     const handlePopState = () => {
-      setSelectedToolId(getToolIdFromPath(window.location.pathname));
-      setSelectedArticleId(getArticleIdFromPath(window.location.pathname));
-      setLegalPageId(getLegalIdFromPath(window.location.pathname));
+      const path = window.location.pathname;
+      setSpecialPage(getSpecialPageFromPath(path));
+      setSelectedToolId(getToolIdFromPath(path));
+      setSelectedArticleId(getArticleIdFromPath(path));
+      setLegalPageId(getLegalIdFromPath(path));
+      const navView = getNavViewFromPath(path);
+      if (navView) setActiveNav(navView);
     };
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
@@ -137,6 +209,20 @@ export default function App() {
 
   useEffect(() => {
     try {
+      if (specialPage) {
+        const pageTitle =
+          specialPage === "signup"
+            ? "Sign Up"
+            : specialPage === "admin"
+            ? "Admin Dashboard"
+            : "Login";
+        applyPageSeo({
+          title: `${pageTitle} — ${text.brand}`,
+          description: text.heroSubtitle,
+          canonicalPath: `/${specialPage}`,
+        });
+        return;
+      }
       if (selectedTool) {
         applyPageSeo({
           title: `${selectedTool.name[lang]} — ${text.brand}`,
@@ -167,15 +253,34 @@ export default function App() {
         canonicalPath: "/",
       });
     } catch {
-      // Ignore SEO helper errors on local preview
+      // Ignore SEO helper errors
     }
-  }, [selectedTool, selectedArticle, selectedLegalPage, lang, text]);
+  }, [specialPage, selectedTool, selectedArticle, selectedLegalPage, lang, text]);
+
+  const openSpecialPage = (pageKey) => {
+    const pathMap = {
+      login: "/login",
+      signup: "/signup",
+      admin: "/admin",
+    };
+    const targetPath = pathMap[pageKey] || "/login";
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState({}, "", targetPath);
+    }
+    setSpecialPage(pageKey);
+    setSelectedToolId(null);
+    setSelectedArticleId(null);
+    setLegalPageId(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   const navigateToRootView = (targetViewId = "home", scrollTop = true) => {
     const safeView = VALID_NAV_VIEWS.has(targetViewId) ? targetViewId : "home";
-    if (window.location.pathname !== "/") {
-      window.history.pushState({}, "", "/");
+    const targetPath = safeView === "home" ? "/" : `/${safeView}`;
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState({}, "", targetPath);
     }
+    setSpecialPage(null);
     setSelectedToolId(null);
     setSelectedArticleId(null);
     setLegalPageId(null);
@@ -210,13 +315,14 @@ export default function App() {
   const handleSelectTool = (tool) => {
     if (!tool?.id) return;
     window.history.pushState({}, "", `/tools/${tool.id}`);
+    setSpecialPage(null);
     setSelectedToolId(tool.id);
     setSelectedArticleId(null);
     setLegalPageId(null);
     setSessionData((prev) => {
       const nextRecent = [tool.id, ...(prev.recentToolIds || []).filter((id) => id !== tool.id)].slice(
         0,
-        12
+        15
       );
       return { ...prev, recentToolIds: nextRecent };
     });
@@ -225,6 +331,7 @@ export default function App() {
   const handleSelectArticle = (article) => {
     if (!article?.id) return;
     window.history.pushState({}, "", `/blog/${article.id}`);
+    setSpecialPage(null);
     setSelectedArticleId(article.id);
     setSelectedToolId(null);
     setLegalPageId(null);
@@ -233,6 +340,7 @@ export default function App() {
   const handleOpenLegal = (key) => {
     const resolvedId = LEGAL_ALIAS_MAP[key] || key;
     window.history.pushState({}, "", `/legal/${resolvedId}`);
+    setSpecialPage(null);
     setLegalPageId(resolvedId);
     setSelectedToolId(null);
     setSelectedArticleId(null);
@@ -249,35 +357,18 @@ export default function App() {
     }));
   };
 
-  const handleAuthSubmit = (e) => {
-    e.preventDefault();
-    const cleanEmail = authEmail.trim();
-    if (!cleanEmail) {
-      setAuthNotice(lang === "en" ? "Please enter your email address." : "कृपया अपना ईमेल दर्ज करें।");
-      return;
-    }
-    const cleanName = authName.trim() || cleanEmail.split("@")[0];
+  const handleAuthSuccess = (backendUser) => {
     setSessionData((prev) => ({
       ...prev,
-      user: {
-        name: cleanName,
-        email: cleanEmail,
-        role: "member",
-        updatedAt: new Date().toISOString(),
-      },
+      user: backendUser,
     }));
-    setAuthMode("account");
-    setAuthNotice(
-      lang === "en"
-        ? "Profile saved locally for this browser session (ready for backend sync)."
-        : "प्रोफ़ाइल इस ब्राउज़र सेशन में सेव हो गई है (बैकएंड कनेक्ट होने पर सिंक होगी)।"
-    );
   };
 
   const handleLogout = () => {
+    window.localStorage.removeItem("gtt_token");
+    window.localStorage.removeItem("gtt_user");
     setSessionData((prev) => ({ ...prev, user: null }));
-    setAuthMode("login");
-    setAuthNotice("");
+    navigateToRootView("home", true);
   };
 
   const filteredTools = useMemo(() => {
@@ -310,7 +401,7 @@ export default function App() {
         <ToolSection
           id="all-tools"
           title={text.allToolsTitle}
-          countLabel={`${TOOLS.length} ${lang === "en" ? "total" : "कुल"}`}
+          countLabel={`${TOOLS.length} ${lang === "en" ? "total" : "kul"}`}
           tools={TOOLS}
           categories={CATEGORIES}
           lang={lang}
@@ -342,7 +433,7 @@ export default function App() {
                 CATEGORIES.find((c) => c.id === selectedCategory)?.name?.[lang] ||
                 text.filteredTitle
               }
-              countLabel={`${filteredTools.length} ${lang === "en" ? "tools" : "टूल्स"}`}
+              countLabel={`${filteredTools.length} ${lang === "en" ? "tools" : "tools"}`}
               tools={filteredTools}
               categories={CATEGORIES}
               lang={lang}
@@ -360,7 +451,7 @@ export default function App() {
         <ToolSection
           id="popular"
           title={text.popularTitle}
-          countLabel={`${popularTools.length} ${lang === "en" ? "tools" : "टूल्स"}`}
+          countLabel={`${popularTools.length} ${lang === "en" ? "tools" : "tools"}`}
           tools={popularTools}
           categories={CATEGORIES}
           lang={lang}
@@ -376,7 +467,7 @@ export default function App() {
         <ToolSection
           id="trending"
           title={text.trendingTitle}
-          countLabel={`${trendingTools.length} ${lang === "en" ? "tools" : "टूल्स"}`}
+          countLabel={`${trendingTools.length} ${lang === "en" ? "tools" : "tools"}`}
           tools={trendingTools}
           categories={CATEGORIES}
           lang={lang}
@@ -408,7 +499,6 @@ export default function App() {
       return <ContactSection id="contact" lang={lang} text={text} />;
     }
 
-    // Default: Dedicated "home" view — shows ONLY Home content
     return (
       <>
         <HeroSearch
@@ -427,7 +517,7 @@ export default function App() {
           <ToolSection
             id="filtered-tools"
             title={text.filteredTitle}
-            countLabel={`${filteredTools.length} ${lang === "en" ? "tools" : "टूल्स"}`}
+            countLabel={`${filteredTools.length} ${lang === "en" ? "tools" : "tools"}`}
             tools={filteredTools}
             categories={CATEGORIES}
             lang={lang}
@@ -452,7 +542,7 @@ export default function App() {
             <ToolSection
               id="popular"
               title={text.popularTitle}
-              countLabel={`${popularTools.length} ${lang === "en" ? "tools" : "टूल्स"}`}
+              countLabel={`${popularTools.length} ${lang === "en" ? "tools" : "tools"}`}
               tools={popularTools}
               categories={CATEGORIES}
               lang={lang}
@@ -464,7 +554,7 @@ export default function App() {
             <ToolSection
               id="trending"
               title={text.trendingTitle}
-              countLabel={`${trendingTools.length} ${lang === "en" ? "tools" : "टूल्स"}`}
+              countLabel={`${trendingTools.length} ${lang === "en" ? "tools" : "tools"}`}
               tools={trendingTools}
               categories={CATEGORIES}
               lang={lang}
@@ -476,7 +566,7 @@ export default function App() {
             <ToolSection
               id="recent"
               title={text.recentTitle}
-              countLabel={`${recentTools.length} ${lang === "en" ? "featured" : "प्रमुख"}`}
+              countLabel={`${recentTools.length} ${lang === "en" ? "featured" : "featured"}`}
               tools={recentTools}
               categories={CATEGORIES}
               lang={lang}
@@ -492,29 +582,58 @@ export default function App() {
     );
   };
 
+  const navHighlightKey = specialPage ? `page-${specialPage}` : activeNav;
+
   return (
-    <div id="top" className="app-shell">
+    <div id="top" className="app-shell" data-theme={theme}>
       <Navbar
         brand={text.brand}
         nav={text.nav}
         lang={lang}
-        activeNav={activeNav}
+        theme={theme}
+        activeNav={navHighlightKey}
         user={sessionData.user}
         onToggleLang={() => setLang((prev) => (prev === "en" ? "hi" : "en"))}
+        onToggleTheme={() => setTheme((prev) => (prev === "dark" ? "light" : "dark"))}
         onNavigate={handleNavClick}
-        onOpenLogin={() => {
-          setAuthNotice("");
-          setAuthMode(sessionData.user ? "account" : "login");
-          setLoginModalOpen(true);
-        }}
+        onOpenLogin={() => openSpecialPage("login")}
+        onOpenSignup={() => openSpecialPage("signup")}
+        onOpenAdmin={() => openSpecialPage("admin")}
+        onLogout={handleLogout}
       />
 
-      {selectedTool ? (
+      {specialPage === "admin" ? (
+        <main>
+          <AdminLoginPage
+            lang={lang}
+            theme={theme}
+            user={sessionData.user}
+            recentToolIds={sessionData.recentToolIds}
+            affiliateClicksLog={sessionData.affiliateClicks}
+            onAuthSuccess={handleAuthSuccess}
+            onLogout={handleLogout}
+            onBackHome={() => navigateToRootView("home", true)}
+            onGoUserAuth={() => openSpecialPage("login")}
+          />
+        </main>
+      ) : specialPage === "login" || specialPage === "signup" ? (
+        <main>
+          <AuthPage
+            lang={lang}
+            theme={theme}
+            initialMode={specialPage}
+            onAuthSuccess={handleAuthSuccess}
+            onGoAdminLogin={() => openSpecialPage("admin")}
+            onBackHome={() => navigateToRootView("home", true)}
+          />
+        </main>
+      ) : selectedTool ? (
         <ToolDetailPage
           tool={selectedTool}
           allTools={TOOLS}
           categories={CATEGORIES}
           lang={lang}
+          theme={theme}
           text={text}
           onBackHome={() => navigateToRootView("home", true)}
           onSelectTool={handleSelectTool}
@@ -524,6 +643,7 @@ export default function App() {
           article={selectedArticle}
           allArticles={BLOG_POSTS}
           lang={lang}
+          theme={theme}
           text={text}
           onBackHome={() => navigateToRootView("home", true)}
           onBackBlog={() => navigateToRootView("blog", true)}
@@ -534,6 +654,7 @@ export default function App() {
           page={selectedLegalPage}
           allPages={LEGAL_PAGES}
           lang={lang}
+          theme={theme}
           text={text}
           onBackHome={() => navigateToRootView("home", true)}
           onSelectLegal={handleOpenLegal}
@@ -542,131 +663,12 @@ export default function App() {
         <main>{renderDedicatedRootView()}</main>
       )}
 
-      {loginModalOpen && (
-        <div className="modal-backdrop" onClick={() => setLoginModalOpen(false)}>
-          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-            <div className="action-row" style={{ marginBottom: "12px" }}>
-              <button
-                type="button"
-                className={authMode === "login" ? "submit-btn" : "clear-btn"}
-                onClick={() => {
-                  setAuthMode("login");
-                  setAuthNotice("");
-                }}
-              >
-                {lang === "en" ? "Login" : "लॉगिन"}
-              </button>
-              <button
-                type="button"
-                className={authMode === "signup" ? "submit-btn" : "clear-btn"}
-                onClick={() => {
-                  setAuthMode("signup");
-                  setAuthNotice("");
-                }}
-              >
-                {lang === "en" ? "Sign Up" : "साइन अप"}
-              </button>
-              {sessionData.user && (
-                <button
-                  type="button"
-                  className={authMode === "account" ? "submit-btn" : "clear-btn"}
-                  onClick={() => {
-                    setAuthMode("account");
-                    setAuthNotice("");
-                  }}
-                >
-                  {lang === "en" ? "Dashboard" : "डैशबोर्ड"}
-                </button>
-              )}
-            </div>
-
-            {authMode === "account" && sessionData.user ? (
-              <div>
-                <h3>{sessionData.user.name}</h3>
-                <p style={{ color: "var(--muted)", fontSize: "0.9rem" }}>
-                  {sessionData.user.email} •{" "}
-                  {lang === "en" ? "Recent tools:" : "हाल के टूल्स:"}{" "}
-                  {(sessionData.recentToolIds || []).length} •{" "}
-                  {lang === "en" ? "Partner clicks:" : "पार्टनर क्लिक:"}{" "}
-                  {(sessionData.affiliateClicks || []).length}
-                </p>
-                <p style={{ color: "var(--muted)", fontSize: "0.86rem" }}>
-                  {text.accountNoticeBody}
-                </p>
-                <div className="action-row">
-                  <button type="button" className="submit-btn" onClick={() => setLoginModalOpen(false)}>
-                    {lang === "en" ? "Continue Using Tools" : "टूल्स जारी रखें"}
-                  </button>
-                  <button type="button" className="clear-btn" onClick={handleLogout}>
-                    {lang === "en" ? "Logout" : "लॉगआउट"}
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <form onSubmit={handleAuthSubmit}>
-                <h3>
-                  {authMode === "signup"
-                    ? lang === "en"
-                      ? "Create Member Session"
-                      : "मेंबर सेशन बनाएं"
-                    : text.accountNoticeTitle}
-                </h3>
-                <p style={{ color: "var(--muted)", fontSize: "0.88rem" }}>
-                  {text.accountNoticeBody}
-                </p>
-
-                {authMode === "signup" && (
-                  <div className="form-group">
-                    <label>{lang === "en" ? "Name" : "नाम"}</label>
-                    <input
-                      type="text"
-                      value={authName}
-                      onChange={(e) => setAuthName(e.target.value)}
-                      placeholder={lang === "en" ? "Your name" : "आपका नाम"}
-                    />
-                  </div>
-                )}
-
-                <div className="form-group">
-                  <label>{lang === "en" ? "Email" : "ईमेल"}</label>
-                  <input
-                    type="email"
-                    value={authEmail}
-                    onChange={(e) => setAuthEmail(e.target.value)}
-                    placeholder="you@example.com"
-                  />
-                </div>
-
-                {authNotice && <p className="form-status">{authNotice}</p>}
-
-                <div className="action-row">
-                  <button type="submit" className="submit-btn">
-                    {authMode === "signup"
-                      ? lang === "en"
-                        ? "Save & Continue"
-                        : "सेव करें और आगे बढ़ें"
-                      : lang === "en"
-                      ? "Save Session"
-                      : "सेशन सेव करें"}
-                  </button>
-                  <button
-                    type="button"
-                    className="clear-btn"
-                    onClick={() => setLoginModalOpen(false)}
-                  >
-                    {lang === "en" ? "Free Tools Only" : "सिर्फ मुफ़्त टूल्स"}
-                  </button>
-                </div>
-              </form>
-            )}
-          </div>
-        </div>
-      )}
-
       <Footer
         brand={text.brand}
         rightsText={text.footerRights}
         legal={text.legal}
+        lang={lang}
+        theme={theme}
         onOpenLegal={handleOpenLegal}
         onNavigate={handleNavClick}
       />

@@ -1,125 +1,182 @@
-import { useEffect } from "react";
-import { ArrowLeft, ArrowRight } from "lucide-react";
-import AffiliateBanner from "./AffiliateBanner";
+import { ArrowLeft, ArrowRight, BookOpen, Bookmark, Share2, Tag } from "lucide-react";
+import { useState } from "react";
+import { BLOG_POSTS } from "../data/toolsData";
+import BlogVisual from "./BlogVisual";
 
-function getLocalizedValue(field, activeLang, fallback = "") {
+function getLocalizedText(field, activeLang, fallback = "") {
   if (!field) return fallback;
   if (typeof field === "string") return field;
   return field[activeLang] || field.en || field.hi || fallback;
 }
 
+function getParagraphs(post, activeLang) {
+  const raw = post?.content?.[activeLang] || post?.content?.en || post?.content;
+  if (Array.isArray(raw)) return raw;
+  if (typeof raw === "string" && raw.trim()) {
+    return raw.split(/\n+/).map((line) => line.trim()).filter(Boolean);
+  }
+  const excerpt = getLocalizedText(post?.excerpt, activeLang, "");
+  return excerpt ? [excerpt] : [];
+}
+
 export default function ArticleDetailPage({
   article,
-  allArticles = [],
+  allArticles = BLOG_POSTS,
   lang = "en",
   text = {},
   isSaved = false,
   onToggleSaveArticle,
-  onTrackAffiliate,
   onBackHome,
   onBackBlog,
   onSelectArticle,
 }) {
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }, [article?.id]);
-
-  if (!article) return null;
-
   const activeLang = lang === "hi" ? "hi" : "en";
-  const safeArticles = Array.isArray(allArticles) ? allArticles : [];
+  const isHi = activeLang === "hi";
+  const [copied, setCopied] = useState(false);
 
-  const paragraphs =
-    article.content?.[activeLang] ||
-    article.content?.en ||
-    article.content?.hi || [getLocalizedValue(article.excerpt, activeLang, "")];
+  if (!article) {
+    return (
+      <main className="section">
+        <div className="container article-reader">
+          <button type="button" className="back-btn" onClick={() => onBackBlog?.() || onBackHome?.()}>
+            <ArrowLeft size={16} />
+            <span>{isHi ? "ब्लॉग पर वापस जाएं" : "Back to Blog"}</span>
+          </button>
+          <div className="info-card">
+            <h2>{isHi ? "लेख नहीं मिला" : "Article Not Found"}</h2>
+            <p>{isHi ? "यह लेख उपलब्ध नहीं है या हटा दिया गया है।" : "This article could not be found."}</p>
+          </div>
+        </div>
+      </main>
+    );
+  }
 
-  const otherArticles = safeArticles.filter((item) => item && item.id !== article.id);
+  const title = getLocalizedText(article.title, activeLang, article.id);
+  const excerpt = getLocalizedText(article.excerpt, activeLang, "");
+  const category = getLocalizedText(article.category, activeLang, "");
+  const readTime = getLocalizedText(article.readTime, activeLang, "");
+  const paragraphs = getParagraphs(article, activeLang);
+  const tags = Array.isArray(article.tags) ? article.tags : [];
 
-  const backBlogLabel =
-    text?.backToBlog || (activeLang === "en" ? "Back to Blog" : "ब्लॉग पर लौटें");
-  const backHomeLabel =
-    text?.backToHome || (activeLang === "en" ? "Back to Home" : "होम पर लौटें");
-  const blogHeading =
-    text?.blogTitle || (activeLang === "en" ? "Latest from the Blog" : "ब्लॉग से ताज़ा लेख");
-  const readMoreLabel =
-    text?.readMore || (activeLang === "en" ? "Read Article" : "लेख पढ़ें");
+  const relatedArticles = (Array.isArray(allArticles) ? allArticles : BLOG_POSTS)
+    .filter((item) => item && item.id !== article.id)
+    .slice(0, 3);
 
-  const articleTitle = getLocalizedValue(article.title, activeLang, article.id || "");
-  const articleReadTime = getLocalizedValue(article.readTime, activeLang, "");
-  const articleCategory = getLocalizedValue(article.category, activeLang, "");
+  const handleShare = async () => {
+    const url = window.location.href;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title, text: excerpt, url });
+        return;
+      }
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 2000);
+      }
+    } catch {
+      // Ignore share cancellation/errors
+    }
+  };
 
   return (
     <main className="section">
-      <div className="container">
-        <div className="action-row" style={{ marginBottom: "20px" }}>
+      <div className="container article-reader">
+        <div className="action-row" style={{ marginBottom: "18px" }}>
           <button type="button" className="back-btn" style={{ marginBottom: 0 }} onClick={() => onBackBlog?.()}>
             <ArrowLeft size={16} />
-            <span>{backBlogLabel}</span>
+            <span>{text?.backToBlog || (isHi ? "ब्लॉग पर वापस जाएं" : "Back to Blog")}</span>
           </button>
-
-          <button type="button" className="lang-btn" onClick={() => onBackHome?.()}>
-            <span>{backHomeLabel}</span>
+          <button type="button" className="clear-btn" onClick={() => onBackHome?.()}>
+            <span>{isHi ? "होम" : "Home"}</span>
           </button>
-
-          {typeof onToggleSaveArticle === "function" && article.id && (
-            <button
-              type="button"
-              className={isSaved ? "submit-btn" : "clear-btn"}
-              onClick={() => onToggleSaveArticle(article.id)}
-              aria-pressed={isSaved}
-            >
-              <span>
-                {isSaved
-                  ? activeLang === "hi"
-                    ? "लेख सेव है"
-                    : "Saved Article"
-                  : activeLang === "hi"
-                  ? "लेख सेव करें"
-                  : "Save Article"}
-              </span>
-            </button>
-          )}
         </div>
 
-        <article className="info-card article-reader">
-          <div className="blog-meta">
-            {article.date || ""}
-            {articleReadTime ? ` • ${articleReadTime}` : ""}
-            {articleCategory ? ` • ${articleCategory}` : ""}
+        <article className="info-card">
+          <BlogVisual
+            category={article.category?.en || category || "Guide"}
+            label={category || (isHi ? "गाइड" : "Guide")}
+            index={0}
+          />
+
+          <div className="tool-top">
+            <span className="blog-meta" style={{ marginBottom: 0 }}>
+              <BookOpen size={14} className="inline-icon" />{" "}
+              <span>
+                {article.author ? `${article.author} • ` : ""}
+                {article.date || ""}
+                {readTime ? ` • ${readTime}` : ""}
+              </span>
+            </span>
+            {category && <span className="tool-tag">{category}</span>}
           </div>
-          <h1 className="article-title">{articleTitle}</h1>
+
+          <h1 className="article-title">{title}</h1>
+          {excerpt && <p className="section-meta" style={{ marginBottom: "18px" }}>{excerpt}</p>}
 
           <div className="article-body">
-            {(Array.isArray(paragraphs) ? paragraphs : [String(paragraphs || "")]).map(
-              (para, idx) => (
-                <p key={idx}>{para}</p>
-              )
+            {paragraphs.map((para, idx) => (
+              <p key={`${article.id}-p-${idx}`}>{para}</p>
+            ))}
+          </div>
+
+          {tags.length > 0 && (
+            <div className="action-row" style={{ marginTop: "18px" }}>
+              {tags.map((tag) => (
+                <span key={tag} className="pill-badge">
+                  <Tag size={12} className="inline-icon" /> {tag}
+                </span>
+              ))}
+            </div>
+          )}
+
+          <div className="action-row" style={{ marginTop: "22px" }}>
+            <button type="button" className="clear-btn" onClick={handleShare}>
+              <Share2 size={15} />
+              <span>
+                {copied
+                  ? isHi
+                    ? "लिंक कॉपी हुआ"
+                    : "Link Copied"
+                  : isHi
+                  ? "शेयर करें"
+                  : "Share"}
+              </span>
+            </button>
+
+            {typeof onToggleSaveArticle === "function" && article.id && (
+              <button
+                type="button"
+                className={isSaved ? "submit-btn" : "clear-btn"}
+                onClick={() => onToggleSaveArticle(article.id)}
+              >
+                <Bookmark size={15} />
+                <span>
+                  {isSaved
+                    ? isHi
+                      ? "सेव्ड"
+                      : "Saved"
+                    : isHi
+                    ? "लेख सेव करें"
+                    : "Save Article"}
+                </span>
+              </button>
             )}
           </div>
         </article>
 
-        <div style={{ marginTop: "24px", maxWidth: "860px" }}>
-          <AffiliateBanner lang={activeLang} onTrackClick={onTrackAffiliate} />
-        </div>
-
-        {otherArticles.length > 0 && (
-          <div style={{ marginTop: "32px" }}>
+        {relatedArticles.length > 0 && (
+          <section className="section" aria-label={isHi ? "संबंधित लेख" : "Related Articles"}>
             <div className="section-header">
-              <h2>{blogHeading}</h2>
+              <h2>{isHi ? "संबंधित लेख" : "Related Articles"}</h2>
             </div>
             <div className="grid-blog">
-              {otherArticles.map((item) => (
+              {relatedArticles.map((item) => (
                 <article key={item.id} className="blog-card">
                   <div>
-                    <div className="blog-meta">
-                      {item.date || ""}
-                      {getLocalizedValue(item.readTime, activeLang, "")
-                        ? ` • ${getLocalizedValue(item.readTime, activeLang, "")}`
-                        : ""}
-                    </div>
-                    <h3>{getLocalizedValue(item.title, activeLang, item.id || "")}</h3>
-                    <p>{getLocalizedValue(item.excerpt, activeLang, "")}</p>
+                    <div className="blog-meta">{item.date || ""}</div>
+                    <h3>{getLocalizedText(item.title, activeLang, item.id)}</h3>
+                    <p>{getLocalizedText(item.excerpt, activeLang, "")}</p>
                   </div>
                   <a
                     href={`/blog/${item.id}`}
@@ -129,13 +186,13 @@ export default function ArticleDetailPage({
                       onSelectArticle?.(item);
                     }}
                   >
-                    <span>{readMoreLabel}</span>
+                    <span>{text?.readMore || (isHi ? "लेख पढ़ें" : "Read Article")}</span>
                     <ArrowRight size={16} />
                   </a>
                 </article>
               ))}
             </div>
-          </div>
+          </section>
         )}
       </div>
     </main>
