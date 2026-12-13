@@ -25,13 +25,19 @@ dotenv.config();
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
 
-const allowedOrigins = (
+const configuredOrigins =
+  process.env.CLIENT_URL ||
   process.env.CLIENT_ORIGIN ||
-  "http://localhost:5173,http://127.0.0.1:5173"
-)
+  "https://global.techtoolss.workers.dev,http://localhost:5173,http://127.0.0.1:5173";
+
+const allowedOrigins = configuredOrigins
   .split(",")
   .map((o) => o.trim())
   .filter(Boolean);
+
+if (!allowedOrigins.includes("https://global.techtoolss.workers.dev")) {
+  allowedOrigins.push("https://global.techtoolss.workers.dev");
+}
 
 app.set("trust proxy", 1);
 
