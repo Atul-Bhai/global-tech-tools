@@ -28,6 +28,7 @@ router.get("/overview", async (req, res, next) => {
       totalAffiliateClicks,
       totalToolRuns,
       unreadFeedback,
+      subscribersCount,
       topTools,
       dailyUsage,
       dailyClicks,
@@ -40,6 +41,7 @@ router.get("/overview", async (req, res, next) => {
       AffiliateClick.countDocuments(),
       UsageLog.countDocuments(),
       Feedback.countDocuments({ status: "new" }),
+      User.countDocuments({ "preferences.newsletterOptIn": true }),
       Tool.find({ usageCount: { $gt: 0 } })
         .sort({ usageCount: -1 })
         .limit(8)
@@ -78,6 +80,7 @@ router.get("/overview", async (req, res, next) => {
         totalAffiliateClicks,
         totalToolRuns,
         unreadFeedback,
+        subscribersCount,
       },
       topTools,
       series: {
@@ -104,8 +107,7 @@ router.get("/users", authorizeRoles("super_admin", "admin"), async (req, res, ne
   }
 });
 
-// PATCH /api/admin/users/:id — Change role or active status
-router.patch("/users/:id", authorizeRoles("super_admin", "admin"), async (req, res, next) => {
+async function updateUserHandler(req, res, next) {
   try {
     const { role, isActive } = req.body || {};
     const updates = {};
@@ -142,6 +144,53 @@ router.patch("/users/:id", authorizeRoles("super_admin", "admin"), async (req, r
     });
 
     return res.json({ success: true, user: updated });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+// PATCH /api/admin/users/:id and /api/admin/users/:id/role — Change role or active status
+router.patch("/users/:id", authorizeRoles("super_admin", "admin"), updateUserHandler);
+router.patch("/users/:id/role", authorizeRoles("super_admin", "admin"), updateUserHandler);
+
+// GET /api/admin/messages — List contact / feedback messages
+router.get("/messages", authorizeRoles("super_admin", "admin"), async (req, res, next) => {
+  try {
+    const messages = await Feedback.find().sort({ createdAt: -1 }).limit(200).lean();
+    return res.json({ success: true, messages });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// DELETE /api/admin/messages/:id — Delete message
+router.delete("/messages/:id", authorizeRoles("super_admin", "admin"), async (req, res, next) => {
+  try {
+    const deleted = await Feedback.findByIdAndDelete(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ success: false, message: "Message not found." });
+    }
+    return res.json({ success: true, message: "Message deleted." });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// GET /api/admin/subscribers — List newsletter opted-in users
+router.get("/subscribers", authorizeRoles("super_admin", "admin"), async (req, res, next) => {
+  try {
+    const users = await User.find({ "preferences.newsletterOptIn": true })
+      .select("email name createdAt")
+      .sort({ createdAt: -1 })
+      .limit(500)
+      .lean();
+    const subscribers = users.map((u) => ({
+      id: u._id,
+      email: u.email,
+      name: u.name,
+      createdAt: u.createdAt,
+    }));
+    return res.json({ success: true, subscribers });
   } catch (err) {
     return next(err);
   }
