@@ -125,7 +125,7 @@ export default function AdminDashboardPage({
     }
   };
 
-  const m = overview?.metrics || {};
+  const m = overview?.metrics || overview?.data?.metrics || overview || {};
 
   return (
     <main className="section" data-theme={theme}>
@@ -212,7 +212,7 @@ export default function AdminDashboardPage({
           <>
             <div className="stats-grid">
               <div className="stat-box">
-                <strong>{m.totalUsers ?? 0}</strong>
+                <strong>{m.totalUsers ?? m.usersCount ?? 0}</strong>
                 <span>{isHi ? "कुल यूज़र्स" : "Total Users"}</span>
               </div>
               <div className="stat-box">
@@ -224,15 +224,15 @@ export default function AdminDashboardPage({
                 <span>{isHi ? "ब्लॉग लेख" : "Blog Posts"}</span>
               </div>
               <div className="stat-box">
-                <strong>{m.totalToolRuns ?? 0}</strong>
+                <strong>{m.totalToolRuns ?? m.toolEvents ?? 0}</strong>
                 <span>{isHi ? "कुल टूल रन" : "Total Tool Runs"}</span>
               </div>
               <div className="stat-box">
-                <strong>{m.totalAffiliateClicks ?? 0}</strong>
+                <strong>{m.totalAffiliateClicks ?? m.affiliateClicks ?? 0}</strong>
                 <span>{isHi ? "एफिलिएट क्लिक" : "Affiliate Clicks"}</span>
               </div>
               <div className="stat-box">
-                <strong>{m.unreadFeedback ?? 0}</strong>
+                <strong>{m.unreadFeedback ?? m.unreadMessages ?? 0}</strong>
                 <span>{isHi ? "नए फ़ीडबैक" : "New Feedback"}</span>
               </div>
             </div>
