@@ -13,6 +13,40 @@ export function sendSuccess(
   return res.status(status).json(payload);
 }
 
+export function sendError(
+  res,
+  statusOrOptions = 500,
+  message = "Internal server error",
+  code = "INTERNAL_ERROR",
+  errors = undefined
+) {
+  let status = 500;
+  let finalMessage = message;
+  let finalCode = code;
+  let finalErrors = errors;
+
+  if (typeof statusOrOptions === "object" && statusOrOptions !== null) {
+    status = Number(statusOrOptions.status || statusOrOptions.statusCode) || 500;
+    finalMessage = statusOrOptions.message || "Internal server error";
+    finalCode = statusOrOptions.code || "INTERNAL_ERROR";
+    finalErrors = statusOrOptions.errors;
+  } else {
+    status = Number(statusOrOptions) || 500;
+  }
+
+  const payload = {
+    success: false,
+    message: finalMessage,
+    code: finalCode,
+  };
+
+  if (finalErrors !== undefined && finalErrors !== null) {
+    payload.errors = finalErrors;
+  }
+
+  return res.status(status).json(payload);
+}
+
 export function parsePagination(
   query = {},
   { defaultLimit = 20, maxLimit = 100 } = {}
