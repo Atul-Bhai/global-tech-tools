@@ -1,36 +1,53 @@
 import mongoose from "mongoose";
 
-const localizedTextSchema = new mongoose.Schema(
-  {
-    en: { type: String, trim: true, default: "" },
-    hi: { type: String, trim: true, default: "" },
-  },
-  { _id: false }
-);
-
 const affiliateProductSchema = new mongoose.Schema(
   {
-    slug: { type: String, required: true, unique: true, lowercase: true, trim: true },
-    name: { type: localizedTextSchema, required: true },
-    description: { type: localizedTextSchema, default: () => ({}) },
-    merchant: { type: String, required: true, trim: true },
+    slug: {
+      type: String,
+      required: true,
+      unique: true,
+      lowercase: true,
+      trim: true,
+    },
+    name: { type: String, required: true, trim: true, maxlength: 200 },
+    description: { type: String, trim: true, default: "" },
+    imageUrl: { type: String, trim: true, default: "" },
+    merchantName: { type: String, required: true, trim: true },
+    merchantWebsite: { type: String, trim: true, default: "" },
+    productUrl: { type: String, trim: true, default: "" },
     affiliateUrl: { type: String, required: true, trim: true },
-    productImage: { type: String, trim: true, default: "" },
-    category: { type: String, trim: true, lowercase: true, default: "software", index: true },
-    badge: { type: localizedTextSchema, default: () => ({ en: "Partner Deal", hi: "पार्टनर ऑफ़र" }) },
-    ctaLabel: { type: localizedTextSchema, default: () => ({ en: "Visit Website", hi: "वेबसाइट देखें" }) },
+    networkName: { type: String, trim: true, default: "manual" },
+    campaign: { type: String, trim: true, default: "" },
+    price: { type: Number, min: 0, default: null },
+    originalPrice: { type: Number, min: 0, default: null },
+    currency: { type: String, trim: true, uppercase: true, default: "USD" },
+    discountLabel: { type: String, trim: true, default: "" },
     couponCode: { type: String, trim: true, default: "" },
-    offerExpiry: { type: Date, default: null },
+    offerExpiresAt: { type: Date, default: null },
+    categorySlug: { type: String, trim: true, lowercase: true, index: true },
+    countries: [{ type: String, trim: true, uppercase: true }],
+    lang: { type: String, default: "en", trim: true },
+    pros: [{ type: String, trim: true }],
+    cons: [{ type: String, trim: true }],
+    reviewSummary: { type: String, trim: true, default: "" },
+    disclosureText: { type: String, trim: true, default: "" },
     isFeatured: { type: Boolean, default: false, index: true },
-    isActive: { type: Boolean, default: true, index: true },
-    clicksCount: { type: Number, default: 0, min: 0 },
-    verifiedConversions: { type: Number, default: 0, min: 0 },
-    verifiedCommissionInr: { type: Number, default: 0, min: 0 },
+    status: {
+      type: String,
+      enum: ["active", "inactive", "archived", "deleted"],
+      default: "active",
+      index: true,
+    },
+    clickCount: { type: Number, default: 0, min: 0 },
+    seo: {
+      metaTitle: { type: String, trim: true, maxlength: 160, default: "" },
+      metaDescription: { type: String, trim: true, maxlength: 320, default: "" },
+      canonicalUrl: { type: String, trim: true, default: "" },
+    },
+    deletedAt: { type: Date, default: null },
   },
   { timestamps: true }
 );
-
-affiliateProductSchema.index({ isActive: 1, isFeatured: -1, createdAt: -1 });
 
 export default mongoose.models.AffiliateProduct ||
   mongoose.model("AffiliateProduct", affiliateProductSchema);

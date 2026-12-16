@@ -1,45 +1,27 @@
 import mongoose from "mongoose";
 
-const localizedTextSchema = new mongoose.Schema(
-  {
-    en: { type: String, trim: true, default: "" },
-    hi: { type: String, trim: true, default: "" },
-  },
-  { _id: false }
-);
-
 const siteSettingsSchema = new mongoose.Schema(
   {
-    singletonKey: { type: String, default: "default", unique: true },
-    siteName: { type: String, trim: true, default: "Global Tech Tools" },
-    siteDescription: {
-      type: localizedTextSchema,
-      default: () => ({
-        en: "Smart, Fast & Free Online Tools for Everyday Work",
-        hi: "रोज़मर्रा के काम के लिए तेज़ और आसान ऑनलाइन टूल्स",
-      }),
+    key: { type: String, required: true, unique: true, default: "global" },
+    siteName: { type: String, default: "Global Tech Tools", trim: true },
+    tagline: {
+      type: String,
+      default: "Explore • Learn • Create • Grow",
+      trim: true,
     },
-    logoUrl: { type: String, trim: true, default: "/logo.jpeg" },
-    faviconUrl: { type: String, trim: true, default: "/favicon.svg" },
-    defaultLanguage: { type: String, enum: ["en", "hi"], default: "en" },
-    enabledLanguages: { type: [String], default: ["en", "hi"] },
-    defaultTheme: { type: String, enum: ["light", "dark"], default: "light" },
-    contactEmail: { type: String, trim: true, default: "support@globaltechtools.example" },
-    socialLinks: {
-      instagram: { type: String, trim: true, default: "" },
-      facebook: { type: String, trim: true, default: "" },
-      youtube: { type: String, trim: true, default: "" },
-      github: { type: String, trim: true, default: "" },
+    contactEmail: { type: String, default: "", trim: true },
+    defaultLang: { type: String, default: "en", trim: true },
+    defaultTheme: {
+      type: String,
+      enum: ["light", "dark", "system"],
+      default: "system",
     },
     maintenanceMode: { type: Boolean, default: false },
-    allowRegistration: { type: Boolean, default: true },
-    cookieConsentEnabled: { type: Boolean, default: true },
-    seoDefaults: {
-      metaTitle: { type: localizedTextSchema, default: () => ({}) },
-      metaDescription: { type: localizedTextSchema, default: () => ({}) },
-      canonicalBaseUrl: { type: String, trim: true, default: "" },
-      ogImage: { type: String, trim: true, default: "/logo.jpeg" },
-      robotsIndex: { type: Boolean, default: true },
+    affiliateDisclosure: { type: String, default: "", trim: true },
+    updatedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
     },
   },
   { timestamps: true }

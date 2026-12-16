@@ -8,16 +8,16 @@ const adminLogSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
-    adminEmail: { type: String, trim: true, default: "" },
-    action: { type: String, required: true, trim: true },
-    resourceType: { type: String, trim: true, default: "system" },
-    resourceId: { type: String, trim: true, default: "" },
-    details: { type: String, trim: true, default: "" },
-    ipAddress: { type: String, trim: true, default: "" },
+    action: { type: String, required: true, trim: true, index: true },
+    targetType: { type: String, trim: true, default: "" },
+    targetId: { type: String, trim: true, default: "" },
+    requestId: { type: String, trim: true, default: "" },
+    meta: { type: mongoose.Schema.Types.Mixed, default: {} },
   },
   { timestamps: true }
 );
 
 adminLogSchema.index({ createdAt: -1 });
 
-export default mongoose.models.AdminLog || mongoose.model("AdminLog", adminLogSchema);
+export default mongoose.models.AdminLog ||
+  mongoose.model("AdminLog", adminLogSchema);

@@ -1,16 +1,29 @@
-const express = require("express");
-const mongoose = require("mongoose");
+import express from "express";
+import mongoose from "mongoose";
+import { sendSuccess } from "../middleware/errorMiddleware.js";
+
 const router = express.Router();
 
-const DB_STATES = { 0: "disconnected", 1: "connected", 2: "connecting", 3: "disconnecting" };
-
+// GET /api/health — Service & MongoDB connection status
 router.get("/", (req, res) => {
-  res.status(200).json({
-    success: true,
-    service: "GLOBAL TECH TOOLS API",
-    database: DB_STATES[mongoose.connection.readyState] || "unknown",
-    timestamp: new Date().toISOString(),
+  const dbStateMap = {
+    0: "disconnected",
+    1: "connected",
+    2: "connecting",
+    3: "disconnecting",
+  };
+  const readyState = mongoose.connection.readyState;
+
+  return sendSuccess(res, {
+    status: readyState === 1 ? 200 : 503,
+    message: readyState === 1 ? "Service healthy." : "Database unavailable.",
+    data: {
+      status: readyState === 1 ? "ok" : "degraded",
+      database: dbStateMap[readyState] || "unknown",
+      uptimeSeconds: Math.round(process.uptime()),
+      timestamp: new Date().toISOString(),
+    },
   });
 });
 
-module.exports = router;
+export default router;

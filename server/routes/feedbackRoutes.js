@@ -1,121 +1,142 @@
 import express from "express";
 import Feedback from "../models/Feedback.js";
-import AdminLog from "../models/AdminLog.js";
-import { protect, authorizeRoles } from "../middleware/authMiddleware.js";
+import Notification from "../models/Notification.js";
+import { optionalAuth, protect, requireRole } from "../middleware/authMiddleware.js";
+import {
+  sendSuccess,
+  sendError,
+  parsePagination,
+  buildPaginationMeta,
+} from "../middleware/errorMiddleware.js";
 
 const router = express.Router();
+const STAFF_ROLES = ["support", "editor", "admin", "super_admin"];
 
-// POST /api/feedback — Public feedback, tool suggestion, or bug report
-router.post("/", async (req, res, next) => {
+// POST /api/feedback — Submit feedback, tool_request, or bug_report (public or logged-in)
+router.post("/", optionalAuth, async (req, res, next) => {
   try {
-    const {
-      name = "Visitor",
-      email = "",
-      type = "feedback",
-      toolSlug = "",
-      subject = "",
-      message = "",
-    } = req.body || {};
+    const type = ["feedback", "tool_request", "bug_report"].includes(req.body?.type)
+      ? req.body.type
+      : "feedback";
+    const title = String(req.body?.title || "").trim();
+    const details = String(req.body?.details || req.body?.message || "").trim();
+    const toolSlug = String(req.body?.toolSlug || "").trim().toLowerCase();
 
-    const cleanMessage = String(message).trim();
-    if (!cleanMessage || cleanMessage.length < 4) {
-      return res.status(400).json({
-        success: false,
-        message: "Please provide a message of at least 4 characters.",
+    if (details.length < 5) {
+      return sendError(res, {
+        status: 400,
+        code: "VALIDATION_ERROR",
+        message: "Please provide at least 5 characters of details.",
       });
     }
 
-    const allowedTypes = ["feedback", "tool-request", "bug-report"];
-    const entry = await Feedback.create({
-      name: String(name).trim().slice(0, 100) || "Visitor",
-      email: String(email).trim().toLowerCase().slice(0, 150),
-      type: allowedTypes.includes(type) ? type : "feedback",
-      toolSlug: String(toolSlug).trim().toLowerCase().slice(0, 100),
-      subject: String(subject).trim().slice(0, 180),
-      message: cleanMessage.slice(0, 4000),
+    const created = await Feedback.create({
+      type,
+      userId: req.user?._id || null,
+      toolSlug,
+      title,
+      details,
+      status: "new",
     });
 
-    return res.status(201).json({
-      success: true,
-      message: "Thank you! Your submission has been received.",
-      id: entry._id,
+    await Notification.create({
+      category: type === "tool_request" ? "tool_request" : "system",
+      title:
+        type === "tool_request"
+          ? `New tool request: ${title || details.slice(0, 60)}`
+          : `New ${type.replace("_", " ")} submitted`,
+      body: details.slice(0, 120),
+      targetUserId: null,
+    });
+
+    return sendSuccess(res, {
+      status: 201,
+      message: "Submitted successfully. Thank you for helping improve Global Tech Tools!",
+      data: { id: created._id, type: created.type, status: created.status },
     });
   } catch (err) {
     return next(err);
   }
 });
 
-// GET /api/feedback — Admin view submissions
-router.get(
-  "/",
-  protect,
-  authorizeRoles("super_admin", "admin", "editor"),
-  async (req, res, next) => {
-    try {
-      const { type = "", status = "" } = req.query;
-      const filter = {};
-      if (type) filter.type = type;
-      if (status) filter.status = status;
+// GET /api/feedback/admin — Staff list filtered by type (feedback / tool_request / bug_report) & status
+router.get("/admin", protect, requireRole(STAFF_ROLES), async (req, res, next) => {
+  try {
+    const { page, limit, skip } = parsePagination(req.query, {
+      defaultLimit: 25,
+      maxLimit: 200,
+    });
 
-      const items = await Feedback.find(filter).sort({ createdAt: -1 }).limit(200).lean();
-      return res.json({ success: true, items });
-    } catch (err) {
-      return next(err);
+    const filter = {};
+    if (req.query.type) filter.type = String(req.query.type).trim();
+    if (req.query.status) filter.status = String(req.query.status).trim();
+    if (req.query.search) {
+      const q = String(req.query.search).trim();
+      filter.$or = [
+        { title: { $regex: q, $options: "i" } },
+        { details: { $regex: q, $options: "i" } },
+        { toolSlug: { $regex: q, $options: "i" } },
+      ];
     }
+
+    const [items, total] = await Promise.all([
+      Feedback.find(filter)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .populate("userId", "name email")
+        .lean(),
+      Feedback.countDocuments(filter),
+    ]);
+
+    return sendSuccess(res, {
+      status: 200,
+      message: "Feedback & tool requests fetched.",
+      data: items,
+      meta: buildPaginationMeta({ total, page, limit }),
+    });
+  } catch (err) {
+    return next(err);
   }
-);
+});
 
-// PATCH /api/feedback/:id — Admin mark read/resolved
-router.patch(
-  "/:id",
-  protect,
-  authorizeRoles("super_admin", "admin", "editor"),
-  async (req, res, next) => {
-    try {
-      const { status, adminNote } = req.body || {};
-      const updates = {};
-      if (["new", "read", "resolved"].includes(status)) updates.status = status;
-      if (typeof adminNote === "string") updates.adminNote = adminNote.trim().slice(0, 1000);
-
-      const updated = await Feedback.findByIdAndUpdate(req.params.id, updates, {
-        new: true,
+// PATCH /api/feedback/admin/:id — Update status & internal notes
+router.patch("/admin/:id", protect, requireRole(STAFF_ROLES), async (req, res, next) => {
+  try {
+    const item = await Feedback.findById(req.params.id);
+    if (!item) {
+      return sendError(res, {
+        status: 404,
+        code: "NOT_FOUND",
+        message: "Entry not found.",
       });
+    }
 
-      if (!updated) {
-        return res.status(404).json({ success: false, message: "Feedback item not found." });
-      }
+    if (
+      req.body?.status &&
+      ["new", "in_progress", "resolved", "archived"].includes(req.body.status)
+    ) {
+      item.status = req.body.status;
+    }
 
-      await AdminLog.create({
-        adminId: req.user._id,
-        adminEmail: req.user.email || "",
-        action: "UPDATE_FEEDBACK",
-        resourceType: "feedback",
-        resourceId: String(updated._id),
+    if (req.body?.note && String(req.body.note).trim()) {
+      item.internalNotes.push({
+        note: String(req.body.note).trim(),
+        byUserId: req.user._id,
+        at: new Date(),
       });
-
-      return res.json({ success: true, item: updated });
-    } catch (err) {
-      return next(err);
     }
-  }
-);
 
-// DELETE /api/feedback/:id — Admin delete feedback
-router.delete(
-  "/:id",
-  protect,
-  authorizeRoles("super_admin", "admin"),
-  async (req, res, next) => {
-    try {
-      const deleted = await Feedback.findByIdAndDelete(req.params.id);
-      if (!deleted) {
-        return res.status(404).json({ success: false, message: "Feedback item not found." });
-      }
-      return res.json({ success: true, message: "Feedback deleted." });
-    } catch (err) {
-      return next(err);
-    }
+    await item.save();
+
+    return sendSuccess(res, {
+      status: 200,
+      message: "Entry updated.",
+      data: item,
+    });
+  } catch (err) {
+    return next(err);
   }
-);
+});
 
 export default router;

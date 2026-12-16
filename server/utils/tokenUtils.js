@@ -1,22 +1,53 @@
-const crypto = require("crypto");
-const jwt = require("jsonwebtoken");
+import crypto from "crypto";
+import jwt from "jsonwebtoken";
 
-function signAuthToken(userId, role) {
-  return jwt.sign({ id: userId, role }, process.env.JWT_SECRET, {
-    expiresIn: process.env.JWT_EXPIRES_IN || "7d",
+function getJwtSecret() {
+  const secret = process.env.JWT_SECRET || process.env.ACCESS_TOKEN_SECRET;
+  if (!secret || typeof secret !== "string" || secret.trim().length < 16) {
+    throw new Error("JWT secret is missing or too short in environment variables.");
+  }
+  return secret.trim();
+}
+
+export function signAuthToken(user, expiresIn = process.env.JWT_EXPIRES_IN || "7d") {
+  const payload = {
+    sub: String(user._id || user.id),
+    role: user.role || "user",
+    tv: Number(user.tokenVersion || 0),
+  };
+
+  return jwt.sign(payload, getJwtSecret(), {
+    expiresIn,
+    issuer: "global-tech-tools-api",
+    audience: "global-tech-tools-client",
   });
 }
 
-function generateRandomToken() {
-  return crypto.randomBytes(32).toString("hex");
+export function verifyAuthToken(token) {
+  return jwt.verify(token, getJwtSecret(), {
+    issuer: "global-tech-tools-api",
+    audience: "global-tech-tools-client",
+  });
 }
 
-function hashToken(token) {
-  return crypto.createHash("sha256").update(token).digest("hex");
+export function generateRandomToken(byteLength = 32) {
+  return crypto.randomBytes(byteLength).toString("hex");
 }
 
-module.exports = {
-  signAuthToken,
-  generateRandomToken,
-  hashToken,
-};
+export function hashToken(rawToken) {
+  return crypto
+    .createHash("sha256")
+    .update(String(rawToken || ""))
+    .digest("hex");
+}
+
+export function getAuthCookieOptions() {
+  const isProd = process.env.NODE_ENV === "production";
+  return {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: isProd ? "none" : "lax",
+    path: "/",
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+  };
+}

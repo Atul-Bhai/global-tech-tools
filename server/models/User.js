@@ -1,41 +1,45 @@
-const mongoose = require("mongoose");
-
-const usageHistorySchema = new mongoose.Schema(
-  {
-    toolId: { type: String, required: true, trim: true },
-    toolName: { type: String, default: "", trim: true },
-    usedAt: { type: Date, default: Date.now },
-  },
-  { _id: false }
-);
+import mongoose from "mongoose";
 
 const userSchema = new mongoose.Schema(
   {
-    name: { type: String, required: true, trim: true, minlength: 2, maxlength: 100 },
+    name: { type: String, required: true, trim: true, maxlength: 120 },
     email: {
       type: String,
       required: true,
       unique: true,
       lowercase: true,
       trim: true,
-      match: [/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "Invalid email address"],
+      index: true,
     },
-    passwordHash: { type: String, required: true },
-    role: { type: String, enum: ["user", "admin"], default: "user" },
+    passwordHash: { type: String, required: true, select: false },
+    role: {
+      type: String,
+      enum: ["user", "support", "editor", "admin", "super_admin"],
+      default: "user",
+      index: true,
+    },
+    status: {
+      type: String,
+      enum: ["active", "suspended", "deleted"],
+      default: "active",
+      index: true,
+    },
     isEmailVerified: { type: Boolean, default: false },
-    emailVerifyTokenHash: { type: String, default: null },
-    emailVerifyExpires: { type: Date, default: null },
-    resetPasswordTokenHash: { type: String, default: null },
-    resetPasswordExpires: { type: Date, default: null },
+    tokenVersion: { type: Number, default: 0 },
     preferences: {
-      lang: { type: String, enum: ["en", "hi"], default: "en" },
-      theme: { type: String, enum: ["light", "dark", "system"], default: "system" },
+      lang: { type: String, default: "en", trim: true },
+      theme: {
+        type: String,
+        enum: ["light", "dark", "system"],
+        default: "system",
+      },
       newsletterOptIn: { type: Boolean, default: false },
     },
-    savedTools: [{ type: String, trim: true }],
-    usageHistory: { type: [usageHistorySchema], default: [] },
+    recentToolSlugs: [{ type: String, trim: true }],
+    lastLoginAt: { type: Date, default: null },
+    deletedAt: { type: Date, default: null },
   },
   { timestamps: true }
 );
 
-module.exports = mongoose.model("User", userSchema);
+export default mongoose.models.User || mongoose.model("User", userSchema);

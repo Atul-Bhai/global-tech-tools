@@ -1,107 +1,123 @@
-const express = require("express");
-const jwt = require("jsonwebtoken");
-const ToolEvent = require("../models/ToolEvent");
-const NewsletterSubscriber = require("../models/NewsletterSubscriber");
+import express from "express";
+import Tool from "../models/Tool.js";
+import UsageLog from "../models/UsageLog.js";
+import ToolEvent from "../models/ToolEvent.js";
+import User from "../models/User.js";
+import { optionalAuth } from "../middleware/authMiddleware.js";
+import { sendSuccess, sendError } from "../middleware/errorMiddleware.js";
 
 const router = express.Router();
 
-function optionalUserId(req) {
-  try {
-    const auth = req.headers.authorization || "";
-    if (!auth.startsWith("Bearer ")) return null;
-    const decoded = jwt.verify(auth.split(" ")[1], process.env.JWT_SECRET);
-    return decoded.id || null;
-  } catch {
-    return null;
-  }
+function detectDeviceType(userAgent = "") {
+  const ua = String(userAgent).toLowerCase();
+  if (!ua) return "unknown";
+  if (/tablet|ipad/.test(ua)) return "tablet";
+  if (/mobile|android|iphone|ipod/.test(ua)) return "mobile";
+  return "desktop";
 }
 
-// POST /api/track/tool
-router.post("/tool", async (req, res, next) => {
+// POST /api/tracking/tool-usage — Record genuine tool usage (works with or without login)
+router.post("/tool-usage", optionalAuth, async (req, res, next) => {
   try {
-    const { eventType, toolId, lang } = req.body || {};
-    if (!["tool_open", "tool_run"].includes(eventType) || !toolId) {
-      return res.status(400).json({
-        success: false,
-        message: "Valid eventType (tool_open | tool_run) and toolId are required.",
+    const toolSlug = String(req.body?.toolSlug || "").trim().toLowerCase();
+    if (!toolSlug) {
+      return sendError(res, {
+        status: 400,
+        code: "VALIDATION_ERROR",
+        message: "toolSlug is required.",
+      });
+    }
+
+    const tool = await Tool.findOne({ slug: toolSlug, status: "active" }).lean();
+    const deviceType = detectDeviceType(req.headers["user-agent"]);
+    const lang = String(req.body?.lang || "en").trim().toLowerCase();
+    const durationMs = Math.max(0, Number(req.body?.durationMs) || 0);
+    const status = req.body?.status === "error" ? "error" : "success";
+
+    await UsageLog.create({
+      userId: req.user?._id || null,
+      sessionId: String(req.body?.sessionId || "").trim().slice(0, 120),
+      toolId: tool?.toolId || String(req.body?.toolId || "").trim(),
+      toolSlug,
+      categorySlug: tool?.categorySlug || String(req.body?.categorySlug || "").trim(),
+      lang,
+      deviceType,
+      durationMs,
+      status,
+    });
+
+    if (tool) {
+      await Tool.updateOne({ _id: tool._id }, { $inc: { usageCount: 1 } });
+    }
+
+    if (req.user?._id) {
+      await User.findByIdAndUpdate(req.user._id, [
+        {
+          $set: {
+            recentToolSlugs: {
+              $slice: [
+                {
+                  $concatArrays: [
+                    [toolSlug],
+                    {
+                      $filter: {
+                        input: { $ifNull: ["$recentToolSlugs", []] },
+                        as: "item",
+                        cond: { $ne: ["$$item", toolSlug] },
+                      },
+                    },
+                  ],
+                },
+                20,
+              ],
+            },
+          },
+        },
+      ]);
+    }
+
+    return sendSuccess(res, {
+      status: 201,
+      message: "Tool usage recorded.",
+      data: { toolSlug },
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// POST /api/tracking/event — Record page/tool interaction events for real analytics
+router.post("/event", optionalAuth, async (req, res, next) => {
+  try {
+    const eventName = String(req.body?.eventName || "").trim();
+    if (!eventName) {
+      return sendError(res, {
+        status: 400,
+        code: "VALIDATION_ERROR",
+        message: "eventName is required.",
       });
     }
 
     await ToolEvent.create({
-      eventType,
-      toolId: String(toolId).trim(),
-      lang: lang === "hi" ? "hi" : "en",
-      userId: optionalUserId(req),
+      eventName: eventName.slice(0, 80),
+      toolSlug: String(req.body?.toolSlug || "").trim().toLowerCase(),
+      categorySlug: String(req.body?.categorySlug || "").trim().toLowerCase(),
+      userId: req.user?._id || null,
+      path: String(req.body?.path || "").trim().slice(0, 300),
+      referrer: String(req.headers.referer || req.body?.referrer || "").slice(0, 500),
+      lang: String(req.body?.lang || "en").trim().toLowerCase(),
+      deviceType: detectDeviceType(req.headers["user-agent"]),
+      meta: typeof req.body?.meta === "object" && req.body.meta !== null ? req.body.meta : {},
     });
 
-    return res.status(201).json({ success: true });
-  } catch (err) {
-    return next(err);
-  }
-});
-
-// POST /api/track/affiliate
-router.post("/affiliate", async (req, res, next) => {
-  try {
-    const { partnerId, toolId, targetUrl, lang } = req.body || {};
-    if (!partnerId) {
-      return res.status(400).json({ success: false, message: "partnerId is required." });
-    }
-
-    await ToolEvent.create({
-      eventType: "affiliate_click",
-      partnerId: String(partnerId).trim(),
-      toolId: String(toolId || "").trim(),
-      targetUrl: String(targetUrl || "").trim(),
-      lang: lang === "hi" ? "hi" : "en",
-      userId: optionalUserId(req),
-    });
-
-    return res.status(201).json({ success: true });
-  } catch (err) {
-    return next(err);
-  }
-});
-
-// GET /api/track/popular-tools
-router.get("/popular-tools", async (req, res, next) => {
-  try {
-    const limit = Math.min(Math.max(Number(req.query.limit) || 10, 1), 50);
-    const stats = await ToolEvent.aggregate([
-      { $match: { eventType: { $in: ["tool_open", "tool_run"] }, toolId: { $ne: "" } } },
-      { $group: { _id: "$toolId", eventsCount: { $sum: 1 } } },
-      { $sort: { eventsCount: -1 } },
-      { $limit: limit },
-    ]);
-
-    return res.status(200).json({
-      success: true,
-      popularTools: stats.map((item) => ({ toolId: item._id, eventsCount: item.eventsCount })),
+    return sendSuccess(res, {
+      status: 201,
+      message: "Event recorded.",
+      data: { eventName },
     });
   } catch (err) {
     return next(err);
   }
 });
 
-// POST /api/track/newsletter
-router.post("/newsletter", async (req, res, next) => {
-  try {
-    const { email, lang } = req.body || {};
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email).trim())) {
-      return res.status(400).json({ success: false, message: "Valid email is required." });
-    }
-
-    const cleanEmail = String(email).trim().toLowerCase();
-    await NewsletterSubscriber.findOneAndUpdate(
-      { email: cleanEmail },
-      { $set: { active: true, lang: lang === "hi" ? "hi" : "en" } },
-      { upsert: true, new: true }
-    );
-
-    return res.status(201).json({ success: true, message: "Subscribed to newsletter." });
-  } catch (err) {
-    return next(err);
-  }
-});
-
-module.exports = router;
+export default router;

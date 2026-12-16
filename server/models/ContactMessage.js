@@ -1,15 +1,33 @@
-const mongoose = require("mongoose");
+import mongoose from "mongoose";
 
 const contactMessageSchema = new mongoose.Schema(
   {
-    name: { type: String, required: true, trim: true, minlength: 2, maxlength: 100 },
-    email: { type: String, required: true, trim: true, lowercase: true, maxlength: 150 },
-    subject: { type: String, required: true, trim: true, minlength: 3, maxlength: 150 },
-    message: { type: String, required: true, trim: true, minlength: 5, maxlength: 4000 },
-    lang: { type: String, enum: ["en", "hi"], default: "en" },
-    status: { type: String, enum: ["new", "read", "replied", "archived"], default: "new" },
+    name: { type: String, required: true, trim: true, maxlength: 120 },
+    email: {
+      type: String,
+      required: true,
+      lowercase: true,
+      trim: true,
+      index: true,
+    },
+    subject: { type: String, trim: true, maxlength: 200, default: "" },
+    message: { type: String, required: true, maxlength: 5000 },
+    status: {
+      type: String,
+      enum: ["new", "in_progress", "resolved", "archived"],
+      default: "new",
+      index: true,
+    },
+    internalNotes: [
+      {
+        note: { type: String, trim: true, maxlength: 1000 },
+        byUserId: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+        at: { type: Date, default: Date.now },
+      },
+    ],
   },
   { timestamps: true }
 );
 
-module.exports = mongoose.model("ContactMessage", contactMessageSchema);
+export default mongoose.models.ContactMessage ||
+  mongoose.model("ContactMessage", contactMessageSchema);

@@ -1,45 +1,47 @@
 import mongoose from "mongoose";
 
-const localizedTextSchema = new mongoose.Schema(
-  {
-    en: { type: String, trim: true, default: "" },
-    hi: { type: String, trim: true, default: "" },
-  },
-  { _id: false }
-);
-
 const blogPostSchema = new mongoose.Schema(
   {
-    slug: { type: String, required: true, unique: true, lowercase: true, trim: true },
-    title: { type: localizedTextSchema, required: true },
-    excerpt: { type: localizedTextSchema, default: () => ({}) },
-    content: { type: localizedTextSchema, required: true },
-    featuredImage: { type: String, trim: true, default: "" },
-    author: { type: String, trim: true, default: "Global Tech Tools Editorial" },
-    category: { type: localizedTextSchema, default: () => ({ en: "Guides", hi: "गाइड" }) },
-    categorySlug: { type: String, trim: true, lowercase: true, default: "guides", index: true },
+    slug: {
+      type: String,
+      required: true,
+      unique: true,
+      lowercase: true,
+      trim: true,
+    },
+    title: { type: String, required: true, trim: true, maxlength: 220 },
+    excerpt: { type: String, trim: true, maxlength: 500, default: "" },
+    content: { type: String, required: true },
+    lang: { type: String, default: "en", trim: true, index: true },
+    translationGroupId: { type: String, trim: true, index: true },
+    categorySlug: { type: String, trim: true, lowercase: true, index: true },
     tags: [{ type: String, trim: true, lowercase: true }],
+    coverImage: { type: String, trim: true, default: "" },
+    authorId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
     status: {
       type: String,
-      enum: ["published", "draft", "scheduled"],
-      default: "published",
+      enum: ["draft", "published", "archived", "deleted"],
+      default: "draft",
       index: true,
     },
-    publishedAt: { type: Date, default: Date.now, index: true },
-    readTime: { type: localizedTextSchema, default: () => ({ en: "4 min read", hi: "4 मिनट" }) },
+    publishedAt: { type: Date, default: null },
+    scheduledFor: { type: Date, default: null },
+    viewsCount: { type: Number, default: 0, min: 0 },
     seo: {
-      metaTitle: { type: localizedTextSchema, default: () => ({}) },
-      metaDescription: { type: localizedTextSchema, default: () => ({}) },
+      metaTitle: { type: String, trim: true, maxlength: 160, default: "" },
+      metaDescription: { type: String, trim: true, maxlength: 320, default: "" },
       canonicalUrl: { type: String, trim: true, default: "" },
       ogImage: { type: String, trim: true, default: "" },
-      noIndex: { type: Boolean, default: false },
+      robots: { type: String, trim: true, default: "index, follow" },
     },
-    viewsCount: { type: Number, default: 0, min: 0 },
+    deletedAt: { type: Date, default: null },
   },
   { timestamps: true }
 );
 
-blogPostSchema.index({ status: 1, publishedAt: -1 });
-blogPostSchema.index({ "title.en": "text", "title.hi": "text", "excerpt.en": "text", "excerpt.hi": "text" });
-
-export default mongoose.models.BlogPost || mongoose.model("BlogPost", blogPostSchema);
+export default mongoose.models.BlogPost ||
+  mongoose.model("BlogPost", blogPostSchema);

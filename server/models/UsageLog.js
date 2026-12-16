@@ -8,45 +8,28 @@ const usageLogSchema = new mongoose.Schema(
       default: null,
       index: true,
     },
-    toolSlug: {
-      type: String,
-      required: true,
-      trim: true,
-      lowercase: true,
-      index: true,
-    },
-    category: {
-      type: String,
-      trim: true,
-      lowercase: true,
-      default: "general",
-      index: true,
-    },
-    action: {
-      type: String,
-      trim: true,
-      default: "run",
-    },
-    lang: {
-      type: String,
-      enum: ["en", "hi"],
-      default: "en",
-    },
+    sessionId: { type: String, trim: true, index: true },
+    toolId: { type: String, trim: true, index: true },
+    toolSlug: { type: String, required: true, trim: true, index: true },
+    categorySlug: { type: String, trim: true, index: true },
+    lang: { type: String, default: "en", trim: true },
     deviceType: {
       type: String,
-      enum: ["mobile", "tablet", "desktop", "unknown"],
+      enum: ["desktop", "mobile", "tablet", "unknown"],
       default: "unknown",
     },
-    referrerSource: {
+    durationMs: { type: Number, default: 0, min: 0 },
+    status: {
       type: String,
-      trim: true,
-      default: "direct",
+      enum: ["success", "error"],
+      default: "success",
     },
   },
   { timestamps: true }
 );
 
-usageLogSchema.index({ createdAt: -1 });
-usageLogSchema.index({ toolSlug: 1, createdAt: -1 });
+usageLogSchema.index({ createdAt: -1, toolSlug: 1 });
+usageLogSchema.index({ userId: 1, createdAt: -1 });
 
-export default mongoose.models.UsageLog || mongoose.model("UsageLog", usageLogSchema);
+export default mongoose.models.UsageLog ||
+  mongoose.model("UsageLog", usageLogSchema);

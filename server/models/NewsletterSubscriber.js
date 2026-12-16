@@ -1,12 +1,26 @@
-const mongoose = require("mongoose");
+import mongoose from "mongoose";
 
 const newsletterSubscriberSchema = new mongoose.Schema(
   {
-    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
-    lang: { type: String, enum: ["en", "hi"], default: "en" },
-    active: { type: Boolean, default: true },
+    email: {
+      type: String,
+      required: true,
+      unique: true,
+      lowercase: true,
+      trim: true,
+    },
+    lang: { type: String, default: "en", trim: true },
+    status: {
+      type: String,
+      enum: ["subscribed", "unsubscribed"],
+      default: "subscribed",
+      index: true,
+    },
+    source: { type: String, trim: true, default: "website" },
+    unsubscribedAt: { type: Date, default: null },
   },
   { timestamps: true }
 );
 
-module.exports = mongoose.model("NewsletterSubscriber", newsletterSubscriberSchema);
+export default mongoose.models.NewsletterSubscriber ||
+  mongoose.model("NewsletterSubscriber", newsletterSubscriberSchema);

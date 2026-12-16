@@ -1,63 +1,88 @@
-const express = require("express");
-const bcrypt = require("bcryptjs");
-const User = require("../models/User");
-const { protect } = require("../middleware/authMiddleware");
-const { signAuthToken, generateRandomToken, hashToken } = require("../utils/tokenUtils");
+import express from "express";
+import bcrypt from "bcryptjs";
+import User from "../models/User.js";
+import { protect } from "../middleware/authMiddleware.js";
+import { sendSuccess, sendError } from "../middleware/errorMiddleware.js";
+import {
+  signAuthToken,
+  generateRandomToken,
+  hashToken,
+  getAuthCookieOptions,
+} from "../utils/tokenUtils.js";
 
 const router = express.Router();
 
-function sanitizeUser(user) {
-  return {
-    id: user._id,
-    name: user.name,
-    email: user.email,
-    role: user.role,
-    isEmailVerified: user.isEmailVerified,
-    preferences: user.preferences,
-    savedTools: user.savedTools,
-    usageHistory: user.usageHistory,
-    createdAt: user.createdAt,
-  };
+function sanitizeUser(userDoc) {
+  const u = typeof userDoc.toObject === "function" ? userDoc.toObject() : { ...userDoc };
+  delete u.passwordHash;
+  delete u.resetPasswordTokenHash;
+  delete u.resetPasswordExpiresAt;
+  delete u.emailVerifyTokenHash;
+  delete u.emailVerifyExpiresAt;
+  return u;
 }
 
-// POST /api/auth/register
+// POST /api/auth/register — Always creates a normal "user" role
 router.post("/register", async (req, res, next) => {
   try {
-    const { name, email, password, lang } = req.body || {};
-    if (!name || !email || !password || String(password).length < 8) {
-      return res.status(400).json({
-        success: false,
-        message: "Name, valid email, and password (min 8 chars) are required.",
+    const name = String(req.body?.name || "").trim();
+    const email = String(req.body?.email || "").trim().toLowerCase();
+    const password = String(req.body?.password || "");
+
+    if (!name || name.length < 2) {
+      return sendError(res, {
+        status: 400,
+        code: "VALIDATION_ERROR",
+        message: "Name must be at least 2 characters.",
       });
     }
 
-    const cleanEmail = String(email).trim().toLowerCase();
-    const existing = await User.findOne({ email: cleanEmail });
-    if (existing) {
-      return res.status(409).json({ success: false, message: "Email already registered." });
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      return sendError(res, {
+        status: 400,
+        code: "VALIDATION_ERROR",
+        message: "Valid email address is required.",
+      });
     }
 
-    const passwordHash = await bcrypt.hash(String(password), 12);
-    const verifyToken = generateRandomToken();
+    if (password.length < 8) {
+      return sendError(res, {
+        status: 400,
+        code: "VALIDATION_ERROR",
+        message: "Password must be at least 8 characters.",
+      });
+    }
 
-    const user = await User.create({
-      name: String(name).trim(),
-      email: cleanEmail,
+    const existing = await User.findOne({ email }).lean();
+    if (existing) {
+      return sendError(res, {
+        status: 409,
+        code: "EMAIL_EXISTS",
+        message: "An account with this email already exists.",
+      });
+    }
+
+    const passwordHash = await bcrypt.hash(password, 12);
+
+    const created = await User.create({
+      name,
+      email,
       passwordHash,
-      isEmailVerified: false,
-      emailVerifyTokenHash: hashToken(verifyToken),
-      emailVerifyExpires: new Date(Date.now() + 24 * 60 * 60 * 1000),
-      preferences: { lang: lang === "hi" ? "hi" : "en" },
+      role: "user",
+      status: "active",
     });
 
-    const token = signAuthToken(user._id, user.role);
+    const token = signAuthToken(created);
+    res.cookie("gtt_token", token, getAuthCookieOptions());
 
-    return res.status(201).json({
-      success: true,
-      message: "Account created. Verify email using the verification token when email service is wired.",
-      token,
-      verificationToken: verifyToken,
-      user: sanitizeUser(user),
+    return sendSuccess(res, {
+      status: 201,
+      message: "Account created successfully.",
+      data: {
+        token,
+        user: sanitizeUser(created),
+      },
     });
   } catch (err) {
     return next(err);
@@ -67,58 +92,102 @@ router.post("/register", async (req, res, next) => {
 // POST /api/auth/login
 router.post("/login", async (req, res, next) => {
   try {
-    const { email, password } = req.body || {};
+    const email = String(req.body?.email || "").trim().toLowerCase();
+    const password = String(req.body?.password || "");
+
     if (!email || !password) {
-      return res.status(400).json({ success: false, message: "Email and password are required." });
+      return sendError(res, {
+        status: 400,
+        code: "VALIDATION_ERROR",
+        message: "Email and password are required.",
+      });
     }
 
-    const cleanEmail = String(email).trim().toLowerCase();
-    const user = await User.findOne({ email: cleanEmail });
+    const user = await User.findOne({ email }).select("+passwordHash");
     if (!user) {
-      return res.status(401).json({ success: false, message: "Invalid credentials." });
+      return sendError(res, {
+        status: 401,
+        code: "INVALID_CREDENTIALS",
+        message: "Invalid email or password.",
+      });
     }
 
-    const isMatch = await bcrypt.compare(String(password), user.passwordHash);
+    if (user.status === "suspended" || user.status === "deleted") {
+      return sendError(res, {
+        status: 403,
+        code: "ACCOUNT_RESTRICTED",
+        message: `Account is ${user.status}.`,
+      });
+    }
+
+    const isMatch = await bcrypt.compare(password, user.passwordHash);
     if (!isMatch) {
-      return res.status(401).json({ success: false, message: "Invalid credentials." });
+      return sendError(res, {
+        status: 401,
+        code: "INVALID_CREDENTIALS",
+        message: "Invalid email or password.",
+      });
     }
 
-    const token = signAuthToken(user._id, user.role);
-    return res.status(200).json({
-      success: true,
+    user.lastLoginAt = new Date();
+    await user.save();
+
+    const token = signAuthToken(user);
+    res.cookie("gtt_token", token, getAuthCookieOptions());
+
+    return sendSuccess(res, {
+      status: 200,
       message: "Logged in successfully.",
-      token,
-      user: sanitizeUser(user),
+      data: {
+        token,
+        user: sanitizeUser(user),
+      },
     });
   } catch (err) {
     return next(err);
   }
 });
 
-// POST /api/auth/verify-email
-router.post("/verify-email", async (req, res, next) => {
+// POST /api/auth/logout
+router.post("/logout", protect, async (req, res, next) => {
   try {
-    const { token } = req.body || {};
-    if (!token) {
-      return res.status(400).json({ success: false, message: "Verification token required." });
-    }
-
-    const tokenHash = hashToken(String(token).trim());
-    const user = await User.findOne({
-      emailVerifyTokenHash: tokenHash,
-      emailVerifyExpires: { $gt: new Date() },
+    await User.findByIdAndUpdate(req.user._id, {
+      $inc: { tokenVersion: 1 },
     });
 
+    res.clearCookie("gtt_token", {
+      httpOnly: true,
+      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+    });
+
+    return sendSuccess(res, {
+      status: 200,
+      message: "Logged out successfully.",
+      data: null,
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// GET /api/auth/me
+router.get("/me", protect, async (req, res, next) => {
+  try {
+    const user = await User.findById(req.user._id);
     if (!user) {
-      return res.status(400).json({ success: false, message: "Invalid or expired token." });
+      return sendError(res, {
+        status: 404,
+        code: "USER_NOT_FOUND",
+        message: "User not found.",
+      });
     }
-
-    user.isEmailVerified = true;
-    user.emailVerifyTokenHash = null;
-    user.emailVerifyExpires = null;
-    await user.save();
-
-    return res.status(200).json({ success: true, message: "Email verified successfully." });
+    return sendSuccess(res, {
+      status: 200,
+      message: "Profile fetched.",
+      data: { user: sanitizeUser(user) },
+    });
   } catch (err) {
     return next(err);
   }
@@ -127,29 +196,39 @@ router.post("/verify-email", async (req, res, next) => {
 // POST /api/auth/forgot-password
 router.post("/forgot-password", async (req, res, next) => {
   try {
-    const { email } = req.body || {};
+    const email = String(req.body?.email || "").trim().toLowerCase();
     if (!email) {
-      return res.status(400).json({ success: false, message: "Email is required." });
-    }
-
-    const cleanEmail = String(email).trim().toLowerCase();
-    const user = await User.findOne({ email: cleanEmail });
-    if (!user) {
-      return res.status(200).json({
-        success: true,
-        message: "If that email exists, a reset token has been generated.",
+      return sendError(res, {
+        status: 400,
+        code: "VALIDATION_ERROR",
+        message: "Email is required.",
       });
     }
 
-    const resetToken = generateRandomToken();
-    user.resetPasswordTokenHash = hashToken(resetToken);
-    user.resetPasswordExpires = new Date(Date.now() + 60 * 60 * 1000);
-    await user.save();
+    const user = await User.findOne({ email }).select(
+      "+resetPasswordTokenHash +resetPasswordExpiresAt"
+    );
 
-    return res.status(200).json({
-      success: true,
-      message: "Password reset token generated (connect transactional email provider in production).",
-      resetToken,
+    if (user && user.status === "active") {
+      const rawResetToken = generateRandomToken(32);
+      user.resetPasswordTokenHash = hashToken(rawResetToken);
+      user.resetPasswordExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
+      await user.save();
+
+      // Send rawResetToken via email service only when email provider is configured.
+      if (process.env.NODE_ENV !== "production") {
+        return sendSuccess(res, {
+          status: 200,
+          message: "Password reset token generated for non-production testing.",
+          data: { resetToken: rawResetToken, expiresInMinutes: 15 },
+        });
+      }
+    }
+
+    return sendSuccess(res, {
+      status: 200,
+      message: "If that email is registered, reset instructions have been processed.",
+      data: null,
     });
   } catch (err) {
     return next(err);
@@ -159,38 +238,92 @@ router.post("/forgot-password", async (req, res, next) => {
 // POST /api/auth/reset-password
 router.post("/reset-password", async (req, res, next) => {
   try {
-    const { token, newPassword } = req.body || {};
-    if (!token || !newPassword || String(newPassword).length < 8) {
-      return res.status(400).json({
-        success: false,
-        message: "Valid token and new password (min 8 chars) are required.",
+    const token = String(req.body?.token || "").trim();
+    const newPassword = String(req.body?.password || "");
+
+    if (!token || newPassword.length < 8) {
+      return sendError(res, {
+        status: 400,
+        code: "VALIDATION_ERROR",
+        message: "Valid token and a password of at least 8 characters are required.",
       });
     }
 
-    const tokenHash = hashToken(String(token).trim());
+    const tokenHash = hashToken(token);
     const user = await User.findOne({
       resetPasswordTokenHash: tokenHash,
-      resetPasswordExpires: { $gt: new Date() },
-    });
+      resetPasswordExpiresAt: { $gt: new Date() },
+      status: "active",
+    }).select("+passwordHash +resetPasswordTokenHash +resetPasswordExpiresAt");
 
     if (!user) {
-      return res.status(400).json({ success: false, message: "Invalid or expired reset token." });
+      return sendError(res, {
+        status: 400,
+        code: "INVALID_RESET_TOKEN",
+        message: "Reset token is invalid or has expired.",
+      });
     }
 
-    user.passwordHash = await bcrypt.hash(String(newPassword), 12);
-    user.resetPasswordTokenHash = null;
-    user.resetPasswordExpires = null;
+    user.passwordHash = await bcrypt.hash(newPassword, 12);
+    user.resetPasswordTokenHash = undefined;
+    user.resetPasswordExpiresAt = undefined;
+    user.tokenVersion = Number(user.tokenVersion || 0) + 1;
     await user.save();
 
-    return res.status(200).json({ success: true, message: "Password updated successfully." });
+    return sendSuccess(res, {
+      status: 200,
+      message: "Password reset successfully. Please log in again.",
+      data: null,
+    });
   } catch (err) {
     return next(err);
   }
 });
 
-// GET /api/auth/me
-router.get("/me", protect, (req, res) => {
-  return res.status(200).json({ success: true, user: sanitizeUser(req.user) });
+// POST /api/auth/change-password
+router.post("/change-password", protect, async (req, res, next) => {
+  try {
+    const currentPassword = String(req.body?.currentPassword || "");
+    const newPassword = String(req.body?.newPassword || "");
+
+    if (!currentPassword || newPassword.length < 8) {
+      return sendError(res, {
+        status: 400,
+        code: "VALIDATION_ERROR",
+        message: "Current password and a new password (min 8 chars) are required.",
+      });
+    }
+
+    const user = await User.findById(req.user._id).select("+passwordHash");
+    if (!user) {
+      return sendError(res, {
+        status: 404,
+        code: "USER_NOT_FOUND",
+        message: "User not found.",
+      });
+    }
+
+    const matches = await bcrypt.compare(currentPassword, user.passwordHash);
+    if (!matches) {
+      return sendError(res, {
+        status: 401,
+        code: "INVALID_PASSWORD",
+        message: "Current password is incorrect.",
+      });
+    }
+
+    user.passwordHash = await bcrypt.hash(newPassword, 12);
+    user.tokenVersion = Number(user.tokenVersion || 0) + 1;
+    await user.save();
+
+    return sendSuccess(res, {
+      status: 200,
+      message: "Password updated successfully.",
+      data: null,
+    });
+  } catch (err) {
+    return next(err);
+  }
 });
 
-module.exports = router;
+export default router;

@@ -1,34 +1,40 @@
 import mongoose from "mongoose";
 
-let isConnected = false;
+let listenersAttached = false;
 
-export async function connectDB(mongoUri = process.env.MONGO_URI || process.env.MONGODB_URI) {
-  if (!mongoUri || !String(mongoUri).trim()) {
-    throw new Error("Missing MongoDB connection string (MONGO_URI or MONGODB_URI).");
+export async function connectDB(
+  uri = process.env.MONGO_URI || process.env.MONGODB_URI
+) {
+  if (!uri || typeof uri !== "string" || !uri.trim()) {
+    throw new Error("Database connection URI is missing in environment configuration.");
   }
 
-  if (isConnected && mongoose.connection.readyState === 1) {
+  if (mongoose.connection.readyState === 1) {
     return mongoose.connection;
   }
 
-  mongoose.set("strictQuery", true);
+  if (!listenersAttached) {
+    listenersAttached = true;
 
-  await mongoose.connect(String(mongoUri).trim(), {
-    autoIndex: true,
-    maxPoolSize: 10,
+    mongoose.connection.on("disconnected", () => {
+      console.warn("MongoDB disconnected.");
+    });
+
+    mongoose.connection.on("reconnected", () => {
+      console.log("MongoDB reconnected.");
+    });
+
+    mongoose.connection.on("error", (err) => {
+      console.error("MongoDB connection error:", err?.message || err);
+    });
+  }
+
+  await mongoose.connect(uri.trim(), {
+    autoIndex: process.env.NODE_ENV !== "production",
     serverSelectionTimeoutMS: 10000,
-    socketTimeoutMS: 45000,
+    maxPoolSize: 10,
   });
 
-  isConnected = true;
-
-  mongoose.connection.on("disconnected", () => {
-    isConnected = false;
-  });
-
-  mongoose.connection.on("error", (err) => {
-    console.error("MongoDB connection error:", err?.message || err);
-  });
-
+  console.log("MongoDB connected.");
   return mongoose.connection;
 }

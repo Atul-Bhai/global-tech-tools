@@ -8,8 +8,28 @@ import {
 } from "lucide-react";
 import AdminChartsPanel from "../components/AdminChartsPanel";
 import StatusState from "../components/StatusState";
+import AdminToolsSection from "../components/admin/AdminToolsSection";
+import AdminBlogSection from "../components/admin/AdminBlogSection";
+import AdminMonetizationSection from "../components/admin/AdminMonetizationSection";
+import AdminOperationsSection from "../components/admin/AdminOperationsSection";
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+
+const EXTRA_TABS = [
+  { id: "tools", label: "Tools" },
+  { id: "categories", label: "Categories" },
+  { id: "blog", label: "Blog" },
+  { id: "affiliates", label: "Affiliates" },
+  { id: "ads", label: "Ads" },
+  { id: "messages", label: "Messages" },
+  { id: "newsletter", label: "Newsletter" },
+  { id: "languages", label: "Languages" },
+  { id: "seo", label: "SEO" },
+  { id: "media", label: "Media" },
+  { id: "notifications", label: "Notifications" },
+  { id: "settings", label: "Settings" },
+  { id: "profile", label: "Profile" },
+];
 
 export default function AdminDashboardPage({
   user,
@@ -170,7 +190,7 @@ export default function AdminDashboardPage({
           </div>
         </div>
 
-        <div className="action-row" style={{ marginBottom: "18px" }}>
+        <div className="action-row" style={{ marginBottom: "18px", flexWrap: "wrap" }}>
           <button
             type="button"
             className={activeTab === "overview" ? "submit-btn" : "clear-btn"}
@@ -193,6 +213,17 @@ export default function AdminDashboardPage({
           >
             {isHi ? "एडमिन लॉग्स" : "Audit Logs"}
           </button>
+
+          {EXTRA_TABS.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              className={activeTab === tab.id ? "submit-btn" : "clear-btn"}
+              onClick={() => setActiveTab(tab.id)}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
 
         {loading ? (
@@ -308,6 +339,46 @@ export default function AdminDashboardPage({
                     ))}
                   </ul>
                 )}
+              </div>
+            )}
+
+            {activeTab === "tools" && (
+              <div style={{ marginTop: "18px" }}>
+                <AdminToolsSection />
+              </div>
+            )}
+
+            {activeTab === "blog" && (
+              <div style={{ marginTop: "18px" }}>
+                <AdminBlogSection />
+              </div>
+            )}
+
+            {(activeTab === "affiliates" || activeTab === "ads") && (
+              <div style={{ marginTop: "18px" }}>
+                <AdminMonetizationSection
+                  initialMode={activeTab === "ads" ? "ads" : "affiliates"}
+                />
+              </div>
+            )}
+
+            {[
+              "categories",
+              "messages",
+              "newsletter",
+              "languages",
+              "seo",
+              "media",
+              "notifications",
+              "settings",
+              "profile",
+            ].includes(activeTab) && (
+              <div style={{ marginTop: "18px" }}>
+                <AdminOperationsSection
+                  section={activeTab}
+                  adminUser={user}
+                  onNotificationsUpdated={fetchAdminData}
+                />
               </div>
             )}
           </>

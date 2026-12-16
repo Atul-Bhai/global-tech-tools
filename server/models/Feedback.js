@@ -2,33 +2,36 @@ import mongoose from "mongoose";
 
 const feedbackSchema = new mongoose.Schema(
   {
+    type: {
+      type: String,
+      enum: ["feedback", "tool_request", "bug_report"],
+      default: "feedback",
+      index: true,
+    },
     userId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       default: null,
     },
-    name: { type: String, trim: true, default: "Visitor" },
-    email: { type: String, trim: true, lowercase: true, default: "" },
-    type: {
-      type: String,
-      enum: ["feedback", "tool-request", "bug-report"],
-      default: "feedback",
-      index: true,
-    },
-    toolSlug: { type: String, trim: true, lowercase: true, default: "" },
-    subject: { type: String, trim: true, default: "" },
-    message: { type: String, required: true, trim: true, maxlength: 4000 },
+    toolSlug: { type: String, trim: true, default: "" },
+    title: { type: String, trim: true, maxlength: 200, default: "" },
+    details: { type: String, required: true, maxlength: 4000 },
     status: {
       type: String,
-      enum: ["new", "read", "resolved"],
+      enum: ["new", "in_progress", "resolved", "archived"],
       default: "new",
       index: true,
     },
-    adminNote: { type: String, trim: true, default: "" },
+    internalNotes: [
+      {
+        note: { type: String, trim: true, maxlength: 1000 },
+        byUserId: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+        at: { type: Date, default: Date.now },
+      },
+    ],
   },
   { timestamps: true }
 );
 
-feedbackSchema.index({ type: 1, status: 1, createdAt: -1 });
-
-export default mongoose.models.Feedback || mongoose.model("Feedback", feedbackSchema);
+export default mongoose.models.Feedback ||
+  mongoose.model("Feedback", feedbackSchema);
