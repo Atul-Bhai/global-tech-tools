@@ -227,26 +227,31 @@ export default function AdminLoginPage({
       });
 
       const data = await res.json();
+      const payload = data?.data || data;
+      const loggedInUser = payload?.user;
+      const token = payload?.token;
 
-      if (!res.ok || !data.success) {
-        setError(data.message || "Admin login failed.");
+      if (!res.ok || !data?.success || !loggedInUser) {
+        setError(data?.message || "Admin login failed.");
         setAuthLoading(false);
         return;
       }
 
-      if (data.user?.role !== "admin") {
+      const role = String(loggedInUser.role || "").trim().toLowerCase();
+      if (role !== "admin") {
         setError("इस अकाउंट का रोल 'admin' नहीं है।");
         setAuthLoading(false);
         return;
       }
 
-      if (data.token) window.localStorage.setItem("gtt_token", data.token);
-      window.localStorage.setItem("gtt_user", JSON.stringify(data.user));
+      const normalizedUser = { ...loggedInUser, role: "admin" };
+      if (token) window.localStorage.setItem("gtt_token", token);
+      window.localStorage.setItem("gtt_user", JSON.stringify(normalizedUser));
 
-      setLocalAdminUser(data.user);
+      setLocalAdminUser(normalizedUser);
       setSuccessMsg("Admin login successful!");
       setAuthLoading(false);
-      if (onAuthSuccess) onAuthSuccess(data.user, data.token);
+      if (onAuthSuccess) onAuthSuccess(normalizedUser, token);
     } catch {
       setError(`बैकएंड सर्वर कनेक्ट नहीं हो पा रहा (${API_BASE})।`);
       setAuthLoading(false);
@@ -789,53 +794,25 @@ export default function AdminLoginPage({
                 </div>
 
                 <div className="action-row" style={{ marginTop: "20px" }}>
-                  <button
-                    type="button"
-                    className="submit-btn"
-                    onClick={() => setActiveSideTab("analytics")}
-                  >
+                  <button type="button" className="submit-btn" onClick={() => setActiveSideTab("analytics")}>
                     View Analytics
                   </button>
-                  <button
-                    type="button"
-                    className="clear-btn"
-                    onClick={() => setActiveSideTab("affiliates")}
-                  >
+                  <button type="button" className="clear-btn" onClick={() => setActiveSideTab("affiliates")}>
                     Manage Affiliates
                   </button>
-                  <button
-                    type="button"
-                    className="clear-btn"
-                    onClick={() => setActiveSideTab("tools")}
-                  >
+                  <button type="button" className="clear-btn" onClick={() => setActiveSideTab("tools")}>
                     Manage Tools
                   </button>
-                  <button
-                    type="button"
-                    className="clear-btn"
-                    onClick={() => setActiveSideTab("categories")}
-                  >
+                  <button type="button" className="clear-btn" onClick={() => setActiveSideTab("categories")}>
                     Manage Categories
                   </button>
-                  <button
-                    type="button"
-                    className="clear-btn"
-                    onClick={() => setActiveSideTab("users")}
-                  >
+                  <button type="button" className="clear-btn" onClick={() => setActiveSideTab("users")}>
                     Manage Users
                   </button>
-                  <button
-                    type="button"
-                    className="clear-btn"
-                    onClick={() => setActiveSideTab("messages")}
-                  >
+                  <button type="button" className="clear-btn" onClick={() => setActiveSideTab("messages")}>
                     Manage Messages
                   </button>
-                  <button
-                    type="button"
-                    className="clear-btn"
-                    onClick={() => setActiveSideTab("subscribers")}
-                  >
+                  <button type="button" className="clear-btn" onClick={() => setActiveSideTab("subscribers")}>
                     Manage Subscribers
                   </button>
                 </div>
@@ -858,11 +835,7 @@ export default function AdminLoginPage({
             {activeSideTab === "analytics" && (
               <div>
                 <div className="action-row" style={{ marginBottom: "14px" }}>
-                  <button
-                    type="button"
-                    className="clear-btn"
-                    onClick={() => setActiveSideTab("overview")}
-                  >
+                  <button type="button" className="clear-btn" onClick={() => setActiveSideTab("overview")}>
                     ← Back
                   </button>
                 </div>
@@ -874,11 +847,7 @@ export default function AdminLoginPage({
               <div>
                 <div className="section-header" style={{ marginBottom: "10px" }}>
                   <div className="action-row">
-                    <button
-                      type="button"
-                      className="clear-btn"
-                      onClick={() => setActiveSideTab("overview")}
-                    >
+                    <button type="button" className="clear-btn" onClick={() => setActiveSideTab("overview")}>
                       ← Back
                     </button>
                     <h2 style={{ margin: 0 }}>Affiliate Manager</h2>
@@ -1069,11 +1038,7 @@ export default function AdminLoginPage({
               <div>
                 <div className="section-header" style={{ marginBottom: "14px" }}>
                   <div className="action-row">
-                    <button
-                      type="button"
-                      className="clear-btn"
-                      onClick={() => setActiveSideTab("overview")}
-                    >
+                    <button type="button" className="clear-btn" onClick={() => setActiveSideTab("overview")}>
                       ← Back
                     </button>
                     <h2 style={{ margin: 0 }}>Tools Directory</h2>
@@ -1134,12 +1099,7 @@ export default function AdminLoginPage({
                             </td>
                             <td>
                               <div className="action-row">
-                                <a
-                                  href={toolUrl}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="clear-btn"
-                                >
+                                <a href={toolUrl} target="_blank" rel="noreferrer" className="clear-btn">
                                   Open ↗
                                 </a>
                                 <button
@@ -1171,11 +1131,7 @@ export default function AdminLoginPage({
               <div>
                 <div className="section-header" style={{ marginBottom: "14px" }}>
                   <div className="action-row">
-                    <button
-                      type="button"
-                      className="clear-btn"
-                      onClick={() => setActiveSideTab("overview")}
-                    >
+                    <button type="button" className="clear-btn" onClick={() => setActiveSideTab("overview")}>
                       ← Back
                     </button>
                     <h2 style={{ margin: 0 }}>Categories Manager</h2>
@@ -1259,11 +1215,7 @@ export default function AdminLoginPage({
               <div>
                 <div className="section-header" style={{ marginBottom: "14px" }}>
                   <div className="action-row">
-                    <button
-                      type="button"
-                      className="clear-btn"
-                      onClick={() => setActiveSideTab("overview")}
-                    >
+                    <button type="button" className="clear-btn" onClick={() => setActiveSideTab("overview")}>
                       ← Back
                     </button>
                     <h2 style={{ margin: 0 }}>Users Management</h2>
@@ -1352,11 +1304,7 @@ export default function AdminLoginPage({
               <div>
                 <div className="section-header" style={{ marginBottom: "14px" }}>
                   <div className="action-row">
-                    <button
-                      type="button"
-                      className="clear-btn"
-                      onClick={() => setActiveSideTab("overview")}
-                    >
+                    <button type="button" className="clear-btn" onClick={() => setActiveSideTab("overview")}>
                       ← Back
                     </button>
                     <h2 style={{ margin: 0 }}>Messages Inbox</h2>
@@ -1444,11 +1392,7 @@ export default function AdminLoginPage({
               <div>
                 <div className="section-header" style={{ marginBottom: "14px" }}>
                   <div className="action-row">
-                    <button
-                      type="button"
-                      className="clear-btn"
-                      onClick={() => setActiveSideTab("overview")}
-                    >
+                    <button type="button" className="clear-btn" onClick={() => setActiveSideTab("overview")}>
                       ← Back
                     </button>
                     <h2 style={{ margin: 0 }}>Subscribers</h2>
@@ -1525,11 +1469,7 @@ export default function AdminLoginPage({
               <div>
                 <div className="section-header" style={{ marginBottom: "14px" }}>
                   <div className="action-row">
-                    <button
-                      type="button"
-                      className="clear-btn"
-                      onClick={() => setActiveSideTab("overview")}
-                    >
+                    <button type="button" className="clear-btn" onClick={() => setActiveSideTab("overview")}>
                       ← Back
                     </button>
                     <h2 style={{ margin: 0 }}>Admin Settings & Backup</h2>
@@ -1557,11 +1497,7 @@ export default function AdminLoginPage({
                     <button type="button" className="clear-btn" onClick={handleExportBackup}>
                       Export Backup (JSON)
                     </button>
-                    <button
-                      type="button"
-                      className="clear-btn"
-                      onClick={() => importInputRef.current?.click()}
-                    >
+                    <button type="button" className="clear-btn" onClick={() => importInputRef.current?.click()}>
                       Import Backup
                     </button>
                     <input
@@ -1571,11 +1507,7 @@ export default function AdminLoginPage({
                       style={{ display: "none" }}
                       onChange={handleImportBackup}
                     />
-                    <button
-                      type="button"
-                      className="clear-btn"
-                      onClick={() => handleCopyText(API_BASE, "API Base URL")}
-                    >
+                    <button type="button" className="clear-btn" onClick={() => handleCopyText(API_BASE, "API Base URL")}>
                       Copy API URL
                     </button>
                     <button
