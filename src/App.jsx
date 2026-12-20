@@ -593,6 +593,7 @@ export default function App() {
         theme={theme}
         activeNav={navHighlightKey}
         user={sessionData.user}
+        hideUserControls={specialPage === "admin"}
         onToggleLang={() => setLang((prev) => (prev === "en" ? "hi" : "en"))}
         onToggleTheme={() => setTheme((prev) => (prev === "dark" ? "light" : "dark"))}
         onNavigate={handleNavClick}
