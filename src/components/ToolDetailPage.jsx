@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { Component, useMemo, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -16,6 +16,47 @@ import PdfToolsWorkspace from "./tools/PdfToolsWorkspace";
 import QrToolsWorkspace from "./tools/QrToolsWorkspace";
 import SeoMediaAiWorkspaces from "./tools/SeoMediaAiWorkspaces";
 import TextToolsWorkspace from "./tools/TextToolsWorkspace";
+
+class WorkspaceErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, message: "" };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { hasError: true, message: error?.message || "Workspace error" };
+  }
+
+  componentDidCatch() {
+    // Handled via fallback UI
+  }
+
+  componentDidUpdate(prevProps) {
+    if (prevProps.resetKey !== this.props.resetKey && this.state.hasError) {
+      this.setState({ hasError: false, message: "" });
+    }
+  }
+
+  render() {
+    if (this.state.hasError) {
+      const isHi = this.props.lang === "hi";
+      return (
+        <div className="info-card" style={{ borderColor: "rgba(239, 68, 68, 0.35)" }}>
+          <h3>{isHi ? "टूल लोड नहीं हो सका" : "Tool Workspace Failed to Load"}</h3>
+          <p style={{ color: "var(--muted)" }}>{this.state.message}</p>
+          <button
+            type="button"
+            className="clear-btn"
+            onClick={() => this.setState({ hasError: false, message: "" })}
+          >
+            {isHi ? "दोबारा कोशिश करें" : "Retry Tool"}
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 function getLocalizedText(field, activeLang, fallback = "") {
   if (!field) return fallback;
@@ -46,7 +87,18 @@ function renderWorkspace(tool, lang) {
   const cat = String(tool?.category || "").toLowerCase();
   const id = String(tool?.id || "").toLowerCase();
 
-  if (cat.includes("calc") || id.includes("calc") || id.includes("emi") || id.includes("gst")) {
+  if (
+    cat.includes("calc") ||
+    cat.includes("finance") ||
+    id.includes("calc") ||
+    id.includes("emi") ||
+    id.includes("gst") ||
+    id.includes("sip") ||
+    id.includes("age") ||
+    id.includes("bmi") ||
+    id.includes("unit") ||
+    id.includes("convert")
+  ) {
     return <CalculatorToolsWorkspace tool={tool} lang={lang} />;
   }
   if (
@@ -57,11 +109,21 @@ function renderWorkspace(tool, lang) {
     id.includes("hash") ||
     id.includes("regex") ||
     id.includes("css") ||
-    id.includes("html")
+    id.includes("html") ||
+    id.includes("password") ||
+    id.includes("color") ||
+    id.includes("hex")
   ) {
     return <DeveloperToolsWorkspace tool={tool} lang={lang} />;
   }
-  if (cat.includes("img") || cat.includes("image") || id.includes("image") || id.includes("resize") || id.includes("compress")) {
+  if (
+    cat.includes("img") ||
+    cat.includes("image") ||
+    id.includes("image") ||
+    id.includes("resize") ||
+    id.includes("compress") ||
+    id.includes("crop")
+  ) {
     return <ImageToolsWorkspace tool={tool} lang={lang} />;
   }
   if (cat.includes("pdf") || id.includes("pdf")) {
@@ -74,6 +136,8 @@ function renderWorkspace(tool, lang) {
     cat.includes("seo") ||
     cat.includes("ai") ||
     cat.includes("media") ||
+    cat.includes("video") ||
+    cat.includes("audio") ||
     id.includes("seo") ||
     id.includes("meta") ||
     id.includes("ai")
@@ -99,12 +163,18 @@ export default function ToolDetailPage({
   const isHi = activeLang === "hi";
   const [copied, setCopied] = useState(false);
 
+  const categoryMap = useMemo(() => {
+    const map = new Map();
+    (Array.isArray(categories) ? categories : []).forEach((c) => {
+      if (c?.id) map.set(c.id, getLocalizedText(c.name, activeLang, c.id));
+    });
+    return map;
+  }, [categories, activeLang]);
+
   const categoryName = useMemo(() => {
     if (!tool?.category) return "";
-    const found = (Array.isArray(categories) ? categories : []).find((c) => c.id === tool.category);
-    if (!found) return tool.category;
-    return getLocalizedText(found.name, activeLang, found.id);
-  }, [tool, categories, activeLang]);
+    return categoryMap.get(tool.category) || tool.category;
+  }, [tool, categoryMap]);
 
   const relatedTools = useMemo(() => {
     if (!tool || !Array.isArray(allTools)) return [];
@@ -213,9 +283,7 @@ export default function ToolDetailPage({
               <ToolIcon tool={tool} categoryId={tool.category} size={15} />
               <span>{categoryName || tool.category}</span>
             </span>
-            <span className="tool-badge">
-              {isHi ? "ब्राउज़र टूल" : "Browser Utility"}
-            </span>
+            <span className="tool-badge">{isHi ? "ब्राउज़र टूल" : "Browser Utility"}</span>
           </div>
           <h1>{name}</h1>
           {desc && <p>{desc}</p>}
@@ -225,7 +293,9 @@ export default function ToolDetailPage({
           className="info-card tool-workspace-card"
           aria-label={isHi ? "टूल वर्कस्पेस" : "Tool Workspace"}
         >
-          {renderWorkspace(tool, activeLang)}
+          <WorkspaceErrorBoundary resetKey={tool.id} lang={activeLang}>
+            {renderWorkspace(tool, activeLang)}
+          </WorkspaceErrorBoundary>
         </section>
 
         <div className="detail-grid">
@@ -280,21 +350,13 @@ export default function ToolDetailPage({
               </ul>
             ) : (
               <ul className="detail-list">
-                <li>
-                  {isHi
-                    ? "तेज़ और सीधा ब्राउज़र इंटरफ़ेस।"
-                    : "Fast, straightforward browser interface."}
-                </li>
+                <li>{isHi ? "तेज़ और सीधा ब्राउज़र इंटरफ़ेस।" : "Fast, straightforward browser interface."}</li>
                 <li>
                   {isHi
                     ? "मोबाइल, टैबलेट और डेस्कटॉप पर रिस्पॉन्सिव लेआउट।"
                     : "Responsive layout across mobile, tablet, and desktop."}
                 </li>
-                <li>
-                  {isHi
-                    ? "कॉपी, रीसेट और शेयर करने की सुविधा।"
-                    : "Quick copy, reset, and sharing actions."}
-                </li>
+                <li>{isHi ? "कॉपी, रीसेट और शेयर करने की सुविधा।" : "Quick copy, reset, and sharing actions."}</li>
               </ul>
             )}
           </article>
@@ -334,7 +396,7 @@ export default function ToolDetailPage({
                     <div className="tool-top">
                       <span className="tool-tag">
                         <ToolIcon tool={rel} categoryId={rel.category} size={14} />{" "}
-                        <span>{rel.category}</span>
+                        <span>{categoryMap.get(rel.category) || rel.category}</span>
                       </span>
                     </div>
                     <h3>{getLocalizedText(rel.name, activeLang, rel.id)}</h3>

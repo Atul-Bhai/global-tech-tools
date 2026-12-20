@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Globe, Menu, Moon, Shield, Sun, User, X } from "lucide-react";
+import { Globe, Menu, Moon, Sun, User, X } from "lucide-react";
 
 const LOGO_CANDIDATES = ["/logo.jpeg", "/logo.jpg", "/logo.png"];
 
@@ -27,7 +27,6 @@ export default function Navbar({
   onNavigate,
   onOpenLogin,
   onOpenSignup,
-  onOpenAdmin,
   onLogout,
 }) {
   const [logoIdx, setLogoIdx] = useState(0);
@@ -48,9 +47,6 @@ export default function Navbar({
 
   const currentLogo = LOGO_CANDIDATES[logoIdx] || null;
   const accountLabel = user?.name ? user.name : nav.login || (isHi ? "लॉगिन" : "Login");
-  const isAdminUser =
-    String(user?.role || "").toLowerCase() === "admin" ||
-    String(user?.role || "").toLowerCase() === "super_admin";
 
   const handleItemClick = (e, id) => {
     e.preventDefault();
@@ -97,28 +93,6 @@ export default function Navbar({
                 {item.label}
               </a>
             ))}
-
-            {isAdminUser && (
-              <button
-                type="button"
-                className={`nav-link ${activeNav === "page-admin" ? "active" : ""}`}
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "5px",
-                  background: "transparent",
-                  border: "none",
-                  cursor: "pointer",
-                }}
-                onClick={() => {
-                  setMobileOpen(false);
-                  onOpenAdmin?.();
-                }}
-              >
-                <Shield size={14} />
-                <span>{isHi ? "एडमिन" : "Admin"}</span>
-              </button>
-            )}
 
             <button
               type="button"
@@ -245,20 +219,6 @@ export default function Navbar({
                   {item.label}
                 </a>
               ))}
-
-              {isAdminUser && (
-                <button
-                  type="button"
-                  className="nav-link"
-                  style={{ textAlign: "left", background: "transparent", border: "none", cursor: "pointer" }}
-                  onClick={() => {
-                    setMobileOpen(false);
-                    onOpenAdmin?.();
-                  }}
-                >
-                  {isHi ? "एडमिन पैनल" : "Admin Panel"}
-                </button>
-              )}
 
               <button
                 type="button"
