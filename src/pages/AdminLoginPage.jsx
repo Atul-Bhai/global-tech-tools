@@ -3,6 +3,7 @@ import { CATEGORIES, TOOLS } from "../data/toolsData";
 import BrandLogo from "../components/BrandLogo";
 import StatusState from "../components/StatusState";
 import AdminChartsPanel from "../components/AdminChartsPanel";
+import "../admin.css";
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 const AFFILIATES_STORAGE_KEY = "gtt_admin_affiliates_v1";
@@ -791,6 +792,18 @@ export default function AdminLoginPage({
                     <strong>{allTools.length}</strong>
                     <span>Active Tools ({totalToolEvents} events)</span>
                   </div>
+                </div>
+
+                <div className="admin-mini-graphic">
+                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "10px" }}>
+                    <strong>Platform Snapshot</strong>
+                    <span style={{ fontSize: "0.82rem", color: "#64748b" }}>Tools vs Activity</span>
+                  </div>
+                  <svg viewBox="0 0 420 72" width="100%" height="72" role="img" aria-label="Dashboard bar graphic">
+                    <rect x="0" y="14" width="260" height="14" rx="7" fill="#2563eb" />
+                    <rect x="0" y="38" width="95" height="14" rx="7" fill="#0ea5e9" />
+                    <rect x="0" y="60" width="42" height="10" rx="5" fill="#94a3b8" />
+                  </svg>
                 </div>
 
                 <div className="action-row" style={{ marginTop: "20px" }}>
