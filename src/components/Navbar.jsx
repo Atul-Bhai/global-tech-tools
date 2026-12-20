@@ -85,100 +85,98 @@ export default function Navbar({
           <span>{brand}</span>
         </a>
 
-        <nav className="nav-links" aria-label="Primary">
-          {items.map((item) => (
-            <a
-              key={item.id}
-              href={item.href}
-              className={`nav-link ${activeNav === item.id ? "active" : ""}`}
-              onClick={(e) => handleItemClick(e, item.id)}
-            >
-              {item.label}
-            </a>
-          ))}
+        {!hideUserControls && (
+          <nav className="nav-links" aria-label="Primary">
+            {items.map((item) => (
+              <a
+                key={item.id}
+                href={item.href}
+                className={`nav-link ${activeNav === item.id ? "active" : ""}`}
+                onClick={(e) => handleItemClick(e, item.id)}
+              >
+                {item.label}
+              </a>
+            ))}
 
-          {!hideUserControls && isAdminUser && (
-            <button
-              type="button"
-              className={`nav-link ${activeNav === "page-admin" ? "active" : ""}`}
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "5px",
-                background: "transparent",
-                border: "none",
-                cursor: "pointer",
-              }}
-              onClick={() => {
-                setMobileOpen(false);
-                onOpenAdmin?.();
-              }}
-            >
-              <Shield size={14} />
-              <span>{isHi ? "एडमिन" : "Admin"}</span>
-            </button>
-          )}
-
-          {!hideUserControls && (
-            <>
+            {isAdminUser && (
               <button
                 type="button"
-                className={`nav-link ${activeNav === "page-login" ? "active" : ""}`}
+                className={`nav-link ${activeNav === "page-admin" ? "active" : ""}`}
                 style={{
                   display: "inline-flex",
                   alignItems: "center",
                   gap: "5px",
-                  background: activeNav === "page-login" ? undefined : "transparent",
+                  background: "transparent",
                   border: "none",
                   cursor: "pointer",
                 }}
                 onClick={() => {
                   setMobileOpen(false);
-                  onOpenLogin?.();
+                  onOpenAdmin?.();
                 }}
               >
-                {user && <User size={14} />}
-                <span>{accountLabel}</span>
+                <Shield size={14} />
+                <span>{isHi ? "एडमिन" : "Admin"}</span>
               </button>
+            )}
 
-              {!user && (
-                <button
-                  type="button"
-                  className={`nav-link ${activeNav === "page-signup" ? "active" : ""}`}
-                  style={{
-                    background: "transparent",
-                    border: "none",
-                    cursor: "pointer",
-                  }}
-                  onClick={() => {
-                    setMobileOpen(false);
-                    onOpenSignup?.();
-                  }}
-                >
-                  <span>{nav.signup || (isHi ? "साइन अप" : "Sign Up")}</span>
-                </button>
-              )}
+            <button
+              type="button"
+              className={`nav-link ${activeNav === "page-login" ? "active" : ""}`}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "5px",
+                background: activeNav === "page-login" ? undefined : "transparent",
+                border: "none",
+                cursor: "pointer",
+              }}
+              onClick={() => {
+                setMobileOpen(false);
+                onOpenLogin?.();
+              }}
+            >
+              {user && <User size={14} />}
+              <span>{accountLabel}</span>
+            </button>
 
-              {user && (
-                <button
-                  type="button"
-                  className="nav-link"
-                  style={{
-                    background: "transparent",
-                    border: "none",
-                    cursor: "pointer",
-                  }}
-                  onClick={() => {
-                    setMobileOpen(false);
-                    onLogout?.();
-                  }}
-                >
-                  <span>{isHi ? "लॉगआउट" : "Logout"}</span>
-                </button>
-              )}
-            </>
-          )}
-        </nav>
+            {!user && (
+              <button
+                type="button"
+                className={`nav-link ${activeNav === "page-signup" ? "active" : ""}`}
+                style={{
+                  background: "transparent",
+                  border: "none",
+                  cursor: "pointer",
+                }}
+                onClick={() => {
+                  setMobileOpen(false);
+                  onOpenSignup?.();
+                }}
+              >
+                <span>{nav.signup || (isHi ? "साइन अप" : "Sign Up")}</span>
+              </button>
+            )}
+
+            {user && (
+              <button
+                type="button"
+                className="nav-link"
+                style={{
+                  background: "transparent",
+                  border: "none",
+                  cursor: "pointer",
+                }}
+                onClick={() => {
+                  setMobileOpen(false);
+                  onLogout?.();
+                }}
+              >
+                <span>{isHi ? "लॉगआउट" : "Logout"}</span>
+              </button>
+            )}
+          </nav>
+        )}
 
         <div className="nav-actions" style={{ display: "flex", alignItems: "center", gap: "8px" }}>
           <button
@@ -235,33 +233,33 @@ export default function Navbar({
             borderTop: "1px solid rgba(148, 163, 184, 0.2)",
           }}
         >
-          {items.map((item) => (
-            <a
-              key={item.id}
-              href={item.href}
-              className={`nav-link ${activeNav === item.id ? "active" : ""}`}
-              onClick={(e) => handleItemClick(e, item.id)}
-            >
-              {item.label}
-            </a>
-          ))}
-
-          {!hideUserControls && isAdminUser && (
-            <button
-              type="button"
-              className="nav-link"
-              style={{ textAlign: "left", background: "transparent", border: "none", cursor: "pointer" }}
-              onClick={() => {
-                setMobileOpen(false);
-                onOpenAdmin?.();
-              }}
-            >
-              {isHi ? "एडमिन पैनल" : "Admin Panel"}
-            </button>
-          )}
-
           {!hideUserControls && (
             <>
+              {items.map((item) => (
+                <a
+                  key={item.id}
+                  href={item.href}
+                  className={`nav-link ${activeNav === item.id ? "active" : ""}`}
+                  onClick={(e) => handleItemClick(e, item.id)}
+                >
+                  {item.label}
+                </a>
+              ))}
+
+              {isAdminUser && (
+                <button
+                  type="button"
+                  className="nav-link"
+                  style={{ textAlign: "left", background: "transparent", border: "none", cursor: "pointer" }}
+                  onClick={() => {
+                    setMobileOpen(false);
+                    onOpenAdmin?.();
+                  }}
+                >
+                  {isHi ? "एडमिन पैनल" : "Admin Panel"}
+                </button>
+              )}
+
               <button
                 type="button"
                 className="nav-link"
