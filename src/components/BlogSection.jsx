@@ -42,13 +42,7 @@ export default function BlogSection({
       ? "No blog articles available right now."
       : "अभी कोई ब्लॉग लेख उपलब्ध नहीं है।");
 
-  const articleList =
-    Array.isArray(posts) && posts.length > 0
-      ? posts
-      : Array.isArray(posts) && posts.length === 0
-      ? []
-      : BLOG_POSTS;
-
+  const articleList = Array.isArray(posts) ? posts : BLOG_POSTS;
   const savedSet = new Set(Array.isArray(savedArticleIds) ? savedArticleIds : []);
 
   return (
@@ -120,13 +114,7 @@ export default function BlogSection({
                         onClick={() => onToggleSaveArticle(post.id)}
                         aria-pressed={isSaved}
                       >
-                        {isSaved
-                          ? activeLang === "hi"
-                            ? "सेव्ड"
-                            : "Saved"
-                          : activeLang === "hi"
-                          ? "सेव"
-                          : "Save"}
+                        {isSaved ? (isHi ? "सेव्ड" : "Saved") : isHi ? "सेव" : "Save"}
                       </button>
                     )}
                   </div>
