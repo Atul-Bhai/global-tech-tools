@@ -87,6 +87,38 @@ function renderWorkspace(tool, lang) {
   const cat = String(tool?.category || "").toLowerCase();
   const id = String(tool?.id || "").toLowerCase();
 
+  // 1. Specific QR / Barcode tools first
+  if (cat.includes("qr") || id.includes("qr") || id.includes("barcode")) {
+    return <QrToolsWorkspace tool={tool} lang={lang} />;
+  }
+
+  // 2. Specific PDF tools before generic image/text checks
+  if (cat.includes("pdf") || id.includes("pdf")) {
+    return <PdfToolsWorkspace tool={tool} lang={lang} />;
+  }
+
+  // 3. Specific Media / SEO / AI tools
+  if (
+    cat.includes("media") ||
+    cat.includes("video") ||
+    cat.includes("audio") ||
+    id.includes("audio") ||
+    id.includes("youtube") ||
+    id.includes("video") ||
+    id.includes("bpm")
+  ) {
+    return <SeoMediaAiWorkspaces tool={{ ...tool, category: "media" }} lang={lang} />;
+  }
+
+  if (cat.includes("ai") || id.includes("ai-") || id.includes("prompt")) {
+    return <SeoMediaAiWorkspaces tool={{ ...tool, category: "ai" }} lang={lang} />;
+  }
+
+  if (cat.includes("seo") || id.includes("seo") || id.includes("meta") || id.includes("serp")) {
+    return <SeoMediaAiWorkspaces tool={{ ...tool, category: "seo" }} lang={lang} />;
+  }
+
+  // 4. Calculator & Finance
   if (
     cat.includes("calc") ||
     cat.includes("finance") ||
@@ -97,13 +129,34 @@ function renderWorkspace(tool, lang) {
     id.includes("age") ||
     id.includes("bmi") ||
     id.includes("unit") ||
-    id.includes("convert")
+    id.includes("discount") ||
+    id.includes("tip")
   ) {
     return <CalculatorToolsWorkspace tool={tool} lang={lang} />;
   }
+
+  // 5. Image tools (after PDF & QR)
+  if (
+    cat.includes("img") ||
+    cat.includes("image") ||
+    id.includes("image") ||
+    id.includes("resize") ||
+    id.includes("compress") ||
+    id.includes("crop") ||
+    id.includes("watermark") ||
+    id.includes("grayscale") ||
+    id.includes("flip")
+  ) {
+    return <ImageToolsWorkspace tool={tool} lang={lang} />;
+  }
+
+  // 6. Developer tools
   if (
     cat.includes("dev") ||
     id.includes("json") ||
+    id.includes("csv") ||
+    id.includes("jwt") ||
+    id.includes("timestamp") ||
     id.includes("base64") ||
     id.includes("uuid") ||
     id.includes("hash") ||
@@ -116,34 +169,8 @@ function renderWorkspace(tool, lang) {
   ) {
     return <DeveloperToolsWorkspace tool={tool} lang={lang} />;
   }
-  if (
-    cat.includes("img") ||
-    cat.includes("image") ||
-    id.includes("image") ||
-    id.includes("resize") ||
-    id.includes("compress") ||
-    id.includes("crop")
-  ) {
-    return <ImageToolsWorkspace tool={tool} lang={lang} />;
-  }
-  if (cat.includes("pdf") || id.includes("pdf")) {
-    return <PdfToolsWorkspace tool={tool} lang={lang} />;
-  }
-  if (cat.includes("qr") || id.includes("qr") || id.includes("barcode")) {
-    return <QrToolsWorkspace tool={tool} lang={lang} />;
-  }
-  if (
-    cat.includes("seo") ||
-    cat.includes("ai") ||
-    cat.includes("media") ||
-    cat.includes("video") ||
-    cat.includes("audio") ||
-    id.includes("seo") ||
-    id.includes("meta") ||
-    id.includes("ai")
-  ) {
-    return <SeoMediaAiWorkspaces tool={tool} lang={lang} />;
-  }
+
+  // 7. Default Text tools
   return <TextToolsWorkspace tool={tool} lang={lang} />;
 }
 
@@ -178,8 +205,12 @@ export default function ToolDetailPage({
 
   const relatedTools = useMemo(() => {
     if (!tool || !Array.isArray(allTools)) return [];
-    const sameCategory = allTools.filter((t) => t && t.id !== tool.id && t.category === tool.category);
-    const others = allTools.filter((t) => t && t.id !== tool.id && t.category !== tool.category);
+    const sameCategory = allTools.filter(
+      (t) => t && t.id !== tool.id && t.category === tool.category
+    );
+    const others = allTools.filter(
+      (t) => t && t.id !== tool.id && t.category !== tool.category
+    );
     return [...sameCategory, ...others].slice(0, 6);
   }, [tool, allTools]);
 
@@ -293,7 +324,7 @@ export default function ToolDetailPage({
           className="info-card tool-workspace-card"
           aria-label={isHi ? "टूल वर्कस्पेस" : "Tool Workspace"}
         >
-          <WorkspaceErrorBoundary resetKey={tool.id} lang={activeLang}>
+          <WorkspaceErrorBoundary key={tool.id} resetKey={tool.id} lang={activeLang}>
             {renderWorkspace(tool, activeLang)}
           </WorkspaceErrorBoundary>
         </section>
@@ -350,13 +381,17 @@ export default function ToolDetailPage({
               </ul>
             ) : (
               <ul className="detail-list">
-                <li>{isHi ? "तेज़ और सीधा ब्राउज़र इंटरफ़ेस।" : "Fast, straightforward browser interface."}</li>
+                <li>
+                  {isHi ? "तेज़ और सीधा ब्राउज़र इंटरफ़ेस।" : "Fast, straightforward browser interface."}
+                </li>
                 <li>
                   {isHi
                     ? "मोबाइल, टैबलेट और डेस्कटॉप पर रिस्पॉन्सिव लेआउट।"
                     : "Responsive layout across mobile, tablet, and desktop."}
                 </li>
-                <li>{isHi ? "कॉपी, रीसेट और शेयर करने की सुविधा।" : "Quick copy, reset, and sharing actions."}</li>
+                <li>
+                  {isHi ? "कॉपी, रीसेट और शेयर करने की सुविधा।" : "Quick copy, reset, and sharing actions."}
+                </li>
               </ul>
             )}
           </article>

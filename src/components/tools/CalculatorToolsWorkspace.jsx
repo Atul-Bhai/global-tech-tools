@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Calculator } from "lucide-react";
 import WorkspaceToolbar from "./shared/WorkspaceToolbar";
 
@@ -10,19 +10,31 @@ function formatNum(val, decimals = 2) {
   });
 }
 
+function detectCalcType(rawId) {
+  const id = String(rawId || "").toLowerCase();
+  if (id.includes("gst")) return "gst";
+  if (id.includes("percent") || id.includes("discount")) return "percent";
+  if (id.includes("bmi") || id.includes("health")) return "bmi";
+  if (id.includes("interest") || id.includes("sip") || id.includes("roi") || id.includes("fd-rd")) {
+    return "interest";
+  }
+  if (id.includes("age") || id.includes("date-difference")) return "age";
+  if (id.includes("unit") || id.includes("electricity") || id.includes("water")) return "unit";
+  if (id.includes("tip")) return "tip";
+  return "emi";
+}
+
 export default function CalculatorToolsWorkspace({ tool, lang = "en" }) {
   const isHi = lang === "hi";
   const toolId = String(tool?.id || "").toLowerCase();
 
-  const initialCalcType = useMemo(() => {
-    if (toolId.includes("gst")) return "gst";
-    if (toolId.includes("percent") || toolId.includes("discount")) return "percent";
-    if (toolId.includes("bmi") || toolId.includes("health")) return "bmi";
-    if (toolId.includes("interest") || toolId.includes("sip") || toolId.includes("roi")) return "interest";
-    return "emi";
-  }, [toolId]);
+  const [calcType, setCalcType] = useState(() => detectCalcType(toolId));
 
-  const [calcType, setCalcType] = useState(initialCalcType);
+  useEffect(() => {
+    setCalcType(detectCalcType(toolId));
+    setErrorMsg("");
+    setStatusMsg("");
+  }, [toolId]);
 
   // EMI state
   const [principal, setPrincipal] = useState("100000");
@@ -43,9 +55,22 @@ export default function CalculatorToolsWorkspace({ tool, lang = "en" }) {
   const [intRate, setIntRate] = useState("8");
   const [intYears, setIntYears] = useState("3");
 
-  // BMI state (metric default)
+  // BMI state
   const [weightKg, setWeightKg] = useState("65");
   const [heightCm, setHeightCm] = useState("170");
+
+  // Age / Date diff state
+  const [birthDate, setBirthDate] = useState("2002-01-01");
+  const [targetDate, setTargetDate] = useState(() => new Date().toISOString().slice(0, 10));
+
+  // Unit converter state
+  const [unitValue, setUnitValue] = useState("1");
+  const [unitMode, setUnitMode] = useState("km_to_mi");
+
+  // Tip / Bill split state
+  const [billAmount, setBillAmount] = useState("1200");
+  const [tipPercent, setTipPercent] = useState("10");
+  const [splitCount, setSplitCount] = useState("4");
 
   const [errorMsg, setErrorMsg] = useState("");
   const [statusMsg, setStatusMsg] = useState("");
@@ -130,6 +155,60 @@ export default function CalculatorToolsWorkspace({ tool, lang = "en" }) {
       };
     }
 
+    if (calcType === "age") {
+      const start = new Date(birthDate);
+      const end = new Date(targetDate);
+      if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) return null;
+      const diffDays = Math.floor((end - start) / (1000 * 60 * 60 * 24));
+      let years = end.getFullYear() - start.getFullYear();
+      const mDiff = end.getMonth() - start.getMonth();
+      if (mDiff < 0 || (mDiff === 0 && end.getDate() < start.getDate())) years -= 1;
+      const safeYears = Math.max(0, years);
+      return {
+        summary: `Age/Span: ${safeYears} years (${formatNum(diffDays, 0)} days)`,
+        cards: [
+          { label: isHi ? "वर्ष" : "Years", value: String(safeYears) },
+          { label: isHi ? "कुल दिन" : "Total Days", value: formatNum(diffDays, 0) },
+        ],
+      };
+    }
+
+    if (calcType === "unit") {
+      const v = Number(unitValue);
+      if (!Number.isFinite(v)) return null;
+      const map = {
+        km_to_mi: { out: v * 0.621371, unit: "mi" },
+        mi_to_km: { out: v * 1.60934, unit: "km" },
+        kg_to_lb: { out: v * 2.20462, unit: "lb" },
+        c_to_f: { out: (v * 9) / 5 + 32, unit: "°F" },
+      };
+      const picked = map[unitMode] || map.km_to_mi;
+      return {
+        summary: `${formatNum(v)} -> ${formatNum(picked.out)} ${picked.unit}`,
+        cards: [
+          { label: isHi ? "परिणाम" : "Converted", value: `${formatNum(picked.out)} ${picked.unit}` },
+        ],
+      };
+    }
+
+    if (calcType === "tip") {
+      const bill = Number(billAmount);
+      const tipPct = Number(tipPercent);
+      const people = Math.max(1, Number(splitCount) || 1);
+      if (!(bill >= 0) || tipPct < 0) return null;
+      const tip = (bill * tipPct) / 100;
+      const total = bill + tip;
+      const perPerson = total / people;
+      return {
+        summary: `Tip: ₹${formatNum(tip)} | Total: ₹${formatNum(total)} | Per Person: ₹${formatNum(perPerson)}`,
+        cards: [
+          { label: isHi ? "टिप" : "Tip", value: `₹${formatNum(tip)}` },
+          { label: isHi ? "कुल बिल" : "Total Bill", value: `₹${formatNum(total)}` },
+          { label: isHi ? "प्रति व्यक्ति" : "Per Person", value: `₹${formatNum(perPerson)}` },
+        ],
+      };
+    }
+
     // Default EMI
     const p = Number(principal);
     const rAnnual = Number(annualRate);
@@ -166,6 +245,13 @@ export default function CalculatorToolsWorkspace({ tool, lang = "en" }) {
     intYears,
     weightKg,
     heightCm,
+    birthDate,
+    targetDate,
+    unitValue,
+    unitMode,
+    billAmount,
+    tipPercent,
+    splitCount,
     isHi,
   ]);
 
@@ -200,17 +286,27 @@ export default function CalculatorToolsWorkspace({ tool, lang = "en" }) {
     setIntYears("3");
     setWeightKg("65");
     setHeightCm("170");
+    setBirthDate("2002-01-01");
+    setTargetDate(new Date().toISOString().slice(0, 10));
+    setUnitValue("1");
+    setUnitMode("km_to_mi");
+    setBillAmount("1200");
+    setTipPercent("10");
+    setSplitCount("4");
   };
 
   return (
     <div>
       <div className="action-row" style={{ marginBottom: "16px" }}>
         {[
-          { id: "emi", label: isHi ? "EMI कैलकुलेटर" : "EMI Calculator" },
-          { id: "gst", label: isHi ? "GST कैलकुलेटर" : "GST Calculator" },
+          { id: "emi", label: isHi ? "EMI" : "EMI" },
+          { id: "gst", label: "GST" },
           { id: "percent", label: isHi ? "प्रतिशत" : "Percentage" },
-          { id: "interest", label: isHi ? "ब्याज (SI/CI)" : "Interest (SI/CI)" },
+          { id: "interest", label: isHi ? "ब्याज (SI/CI)" : "Interest" },
           { id: "bmi", label: "BMI" },
+          { id: "age", label: isHi ? "उम्र / अंतर" : "Age / Date" },
+          { id: "unit", label: isHi ? "यूनिट" : "Units" },
+          { id: "tip", label: isHi ? "बिल स्प्लिट" : "Bill Split" },
         ].map((tab) => (
           <button
             key={tab.id}
@@ -304,6 +400,54 @@ export default function CalculatorToolsWorkspace({ tool, lang = "en" }) {
             <div className="form-group">
               <label htmlFor="calc-h">{isHi ? "ऊंचाई (cm)" : "Height (cm)"}</label>
               <input id="calc-h" type="number" step="any" value={heightCm} onChange={(e) => setHeightCm(e.target.value)} />
+            </div>
+          </div>
+        )}
+
+        {calcType === "age" && (
+          <div className="two-col-inputs">
+            <div className="form-group">
+              <label htmlFor="calc-dob">{isHi ? "शुरुआती तारीख" : "Start / Birth Date"}</label>
+              <input id="calc-dob" type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} />
+            </div>
+            <div className="form-group">
+              <label htmlFor="calc-target">{isHi ? "अंतिम तारीख" : "Target Date"}</label>
+              <input id="calc-target" type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />
+            </div>
+          </div>
+        )}
+
+        {calcType === "unit" && (
+          <div className="two-col-inputs">
+            <div className="form-group">
+              <label htmlFor="calc-unit-val">{isHi ? "मान" : "Value"}</label>
+              <input id="calc-unit-val" type="number" step="any" value={unitValue} onChange={(e) => setUnitValue(e.target.value)} />
+            </div>
+            <div className="form-group">
+              <label htmlFor="calc-unit-mode">{isHi ? "रूपांतरण" : "Conversion"}</label>
+              <select id="calc-unit-mode" className="select-input" value={unitMode} onChange={(e) => setUnitMode(e.target.value)}>
+                <option value="km_to_mi">km → miles</option>
+                <option value="mi_to_km">miles → km</option>
+                <option value="kg_to_lb">kg → lb</option>
+                <option value="c_to_f">°C → °F</option>
+              </select>
+            </div>
+          </div>
+        )}
+
+        {calcType === "tip" && (
+          <div className="two-col-inputs">
+            <div className="form-group">
+              <label htmlFor="calc-bill">{isHi ? "बिल राशि (₹)" : "Bill Amount (₹)"}</label>
+              <input id="calc-bill" type="number" step="any" value={billAmount} onChange={(e) => setBillAmount(e.target.value)} />
+            </div>
+            <div className="form-group">
+              <label htmlFor="calc-tip">{isHi ? "टिप (%)" : "Tip (%)"}</label>
+              <input id="calc-tip" type="number" step="any" value={tipPercent} onChange={(e) => setTipPercent(e.target.value)} />
+            </div>
+            <div className="form-group">
+              <label htmlFor="calc-people">{isHi ? "लोगों की संख्या" : "People"}</label>
+              <input id="calc-people" type="number" min="1" step="1" value={splitCount} onChange={(e) => setSplitCount(e.target.value)} />
             </div>
           </div>
         )}

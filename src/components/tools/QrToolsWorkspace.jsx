@@ -1,65 +1,35 @@
 import { useEffect, useRef, useState } from "react";
 import { Download, QrCode, RotateCcw } from "lucide-react";
+import QRCode from "qrcode";
 
-/**
- * Deterministic 21x21 finder + timing + data grid generator for instant browser preview/export.
- */
-function buildQrMatrix(text) {
-  const size = 21;
-  const grid = Array.from({ length: size }, () => Array(size).fill(false));
-
-  const placeFinder = (row, col) => {
-    for (let r = -1; r <= 7; r += 1) {
-      for (let c = -1; c <= 7; c += 1) {
-        const rr = row + r;
-        const cc = col + c;
-        if (rr < 0 || rr >= size || cc < 0 || cc >= size) continue;
-        const onBorder = r === -1 || r === 7 || c === -1 || c === 7;
-        const onOuter = r === 0 || r === 6 || c === 0 || c === 6;
-        const onInner = r >= 2 && r <= 4 && c >= 2 && c <= 4;
-        grid[rr][cc] = !onBorder && (onOuter || onInner);
-      }
-    }
-  };
-
-  placeFinder(0, 0);
-  placeFinder(0, size - 7);
-  placeFinder(size - 7, 0);
-
-  for (let i = 8; i < size - 8; i += 1) {
-    grid[6][i] = i % 2 === 0;
-    grid[i][6] = i % 2 === 0;
+function getPresetForTool(toolId) {
+  const id = String(toolId || "").toLowerCase();
+  if (id.includes("wifi")) {
+    return "WIFI:T:WPA;S:GlobalTechWiFi;P:password123;H:false;;";
   }
-
-  let hash = 2166136261;
-  for (let i = 0; i < text.length; i += 1) {
-    hash ^= text.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
+  if (id.includes("whatsapp")) {
+    return "https://wa.me/919876543210?text=Hello%20Global%20Tech%20Tools";
   }
-
-  for (let r = 0; r < size; r += 1) {
-    for (let c = 0; c < size; c += 1) {
-      const inTopLeft = r <= 7 && c <= 7;
-      const inTopRight = r <= 7 && c >= size - 8;
-      const inBottomLeft = r >= size - 8 && c <= 7;
-      const onTiming = r === 6 || c === 6;
-      if (inTopLeft || inTopRight || inBottomLeft || onTiming) continue;
-
-      const mix = (hash ^ Math.imul(r + 1, 73856093) ^ Math.imul(c + 1, 19349663)) >>> 0;
-      grid[r][c] = ((mix + iBit(r, c, text.length)) & 1) === 1;
-    }
+  if (id.includes("upi")) {
+    return "upi://pay?pa=merchant@upi&pn=Global%20Tech%20Tools&cu=INR";
   }
-
-  return grid;
-}
-
-function iBit(r, c, len) {
-  return (r * 31 + c * 17 + len * 13) % 7;
+  if (id.includes("vcard")) {
+    return "BEGIN:VCARD\nVERSION:3.0\nFN:Global Tech Tools\nORG:Global Tech Tools\nEND:VCARD";
+  }
+  if (id.includes("email-sms")) {
+    return "mailto:support@globaltechtools.example?subject=Support";
+  }
+  if (id.includes("location-map")) {
+    return "https://maps.google.com/?q=21.1702,72.8311";
+  }
+  return "https://global.techtoolss.workers.dev/";
 }
 
 export default function QrToolsWorkspace({ tool, lang = "en" }) {
   const isHi = lang === "hi";
-  const [content, setContent] = useState("https://globaltechtools.example");
+  const toolId = String(tool?.id || "").toLowerCase();
+
+  const [content, setContent] = useState(() => getPresetForTool(toolId));
   const [qrSize, setQrSize] = useState(256);
   const [fgColor, setFgColor] = useState("#0f172a");
   const [bgColor, setBgColor] = useState("#ffffff");
@@ -68,49 +38,67 @@ export default function QrToolsWorkspace({ tool, lang = "en" }) {
   const [statusMsg, setStatusMsg] = useState("");
   const canvasRef = useRef(null);
 
-  const drawQr = (textVal, pxSize, darkCol, lightCol) => {
+  useEffect(() => {
+    setContent(getPresetForTool(toolId));
+    setErrorMsg("");
+    setStatusMsg("");
+  }, [toolId]);
+
+  const drawQr = async (textVal, pxSize, darkCol, lightCol) => {
     const canvas = canvasRef.current;
     if (!canvas) return false;
-    const matrix = buildQrMatrix(textVal);
-    const cells = matrix.length;
-    const margin = 2;
-    const totalCells = cells + margin * 2;
-    const scale = Math.max(1, Math.floor(pxSize / totalCells));
-    const actualSize = scale * totalCells;
 
-    canvas.width = actualSize;
-    canvas.height = actualSize;
-
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return false;
-
-    ctx.fillStyle = lightCol;
-    ctx.fillRect(0, 0, actualSize, actualSize);
-
-    ctx.fillStyle = darkCol;
-    for (let r = 0; r < cells; r += 1) {
-      for (let c = 0; c < cells; c += 1) {
-        if (matrix[r][c]) {
-          ctx.fillRect((c + margin) * scale, (r + margin) * scale, scale, scale);
-        }
-      }
-    }
+    const clean = String(textVal || "").trim();
+    if (!clean) return false;
 
     try {
-      setDownloadUrl(canvas.toDataURL("image/png"));
+      await QRCode.toCanvas(canvas, clean, {
+        width: Number(pxSize) || 256,
+        margin: 2,
+        errorCorrectionLevel: "M",
+        color: {
+          dark: darkCol || "#0f172a",
+          light: lightCol || "#ffffff",
+        },
+      });
+      try {
+        setDownloadUrl(canvas.toDataURL("image/png"));
+      } catch {
+        setDownloadUrl("");
+      }
+      return true;
     } catch {
       setDownloadUrl("");
+      return false;
     }
-    return true;
   };
 
   useEffect(() => {
-    if (content.trim()) {
-      drawQr(content.trim(), qrSize, fgColor, bgColor);
-    }
-  }, [content, qrSize, fgColor, bgColor]);
+    let active = true;
+    const run = async () => {
+      if (!content.trim()) {
+        setDownloadUrl("");
+        return;
+      }
+      const ok = await drawQr(content.trim(), qrSize, fgColor, bgColor);
+      if (!active) return;
+      if (!ok) {
+        setErrorMsg(
+          isHi
+            ? "QR कोड रेंडर नहीं हो सका (इनपुट बहुत लंबा या अमान्य हो सकता है)।"
+            : "Could not render QR code. Input may be too long or invalid."
+        );
+      } else {
+        setErrorMsg("");
+      }
+    };
+    run();
+    return () => {
+      active = false;
+    };
+  }, [content, qrSize, fgColor, bgColor, isHi]);
 
-  const handleGenerate = (e) => {
+  const handleGenerate = async (e) => {
     e.preventDefault();
     setErrorMsg("");
     setStatusMsg("");
@@ -122,7 +110,7 @@ export default function QrToolsWorkspace({ tool, lang = "en" }) {
       );
       return;
     }
-    const ok = drawQr(content.trim(), qrSize, fgColor, bgColor);
+    const ok = await drawQr(content.trim(), qrSize, fgColor, bgColor);
     if (!ok) {
       setErrorMsg(
         isHi ? "QR कोड जनरेट नहीं हो सका।" : "Could not render QR code on canvas."
@@ -130,12 +118,14 @@ export default function QrToolsWorkspace({ tool, lang = "en" }) {
       return;
     }
     setStatusMsg(
-      isHi ? "QR कोड तैयार है।" : "QR code generated and ready to download."
+      isHi
+        ? "स्कैन करने योग्य QR कोड तैयार है।"
+        : "Scannable QR code generated and ready to download."
     );
   };
 
   const handleReset = () => {
-    setContent("https://globaltechtools.example");
+    setContent(getPresetForTool(toolId));
     setQrSize(256);
     setFgColor("#0f172a");
     setBgColor("#ffffff");

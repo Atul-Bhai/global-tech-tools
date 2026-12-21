@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Download, Image as ImageIcon, RotateCcw, Sliders } from "lucide-react";
 
 const MAX_FILE_BYTES = 15 * 1024 * 1024;
@@ -17,6 +17,8 @@ function formatBytes(bytes) {
 
 export default function ImageToolsWorkspace({ tool, lang = "en" }) {
   const isHi = lang === "hi";
+  const fileInputRef = useRef(null);
+
   const [sourceUrl, setSourceUrl] = useState("");
   const [fileName, setFileName] = useState("image");
   const [origSize, setOrigSize] = useState(0);
@@ -25,6 +27,11 @@ export default function ImageToolsWorkspace({ tool, lang = "en" }) {
   const [width, setWidth] = useState(800);
   const [height, setHeight] = useState(600);
   const [keepAspect, setKeepAspect] = useState(true);
+  const [rotation, setRotation] = useState(0);
+  const [flipH, setFlipH] = useState(false);
+  const [flipV, setFlipV] = useState(false);
+  const [filterMode, setFilterMode] = useState("none");
+  const [watermarkText, setWatermarkText] = useState("");
   const [format, setFormat] = useState("image/jpeg");
   const [quality, setQuality] = useState(0.85);
 
@@ -79,6 +86,9 @@ export default function ImageToolsWorkspace({ tool, lang = "en" }) {
       setOrigDims({ width: img.naturalWidth, height: img.naturalHeight });
       setWidth(img.naturalWidth || 800);
       setHeight(img.naturalHeight || 600);
+      setRotation(0);
+      setFlipH(false);
+      setFlipV(false);
       setStatusMsg(
         isHi
           ? `इमेज लोड हो गई (${img.naturalWidth}×${img.naturalHeight}).`
@@ -86,9 +96,7 @@ export default function ImageToolsWorkspace({ tool, lang = "en" }) {
       );
     };
     img.onerror = () => {
-      setErrorMsg(
-        isHi ? "इमेज पढ़ने में समस्या आई।" : "Could not read image dimensions."
-      );
+      setErrorMsg(isHi ? "इमेज पढ़ने में समस्या आई।" : "Could not read image dimensions.");
     };
     img.src = objUrl;
   };
@@ -115,39 +123,67 @@ export default function ImageToolsWorkspace({ tool, lang = "en" }) {
     setStatusMsg("");
 
     if (!sourceUrl) {
-      setErrorMsg(
-        isHi ? "कृपया पहले एक इमेज चुनें।" : "Please choose an image first."
-      );
+      setErrorMsg(isHi ? "कृपया पहले एक इमेज चुनें।" : "Please choose an image first.");
       return;
     }
 
     const safeW = Math.min(6000, Math.max(1, Number(width) || 800));
     const safeH = Math.min(6000, Math.max(1, Number(height) || 600));
     const safeQ = Math.min(1, Math.max(0.1, Number(quality) || 0.85));
+    const normalizedRot = ((rotation % 360) + 360) % 360;
+    const swapDims = normalizedRot === 90 || normalizedRot === 270;
 
     setProcessing(true);
     const img = new window.Image();
     img.onload = () => {
       try {
         const canvas = document.createElement("canvas");
-        canvas.width = safeW;
-        canvas.height = safeH;
+        canvas.width = swapDims ? safeH : safeW;
+        canvas.height = swapDims ? safeW : safeH;
         const ctx = canvas.getContext("2d");
         if (!ctx) {
-          setErrorMsg(
-            isHi ? "कैनवास उपलब्ध नहीं है।" : "Canvas context is unavailable."
-          );
+          setErrorMsg(isHi ? "कैनवास उपलब्ध नहीं है।" : "Canvas context is unavailable.");
           setProcessing(false);
           return;
         }
-        ctx.drawImage(img, 0, 0, safeW, safeH);
+
+        const filterMap = {
+          none: "none",
+          grayscale: "grayscale(100%)",
+          sepia: "sepia(100%)",
+          blur: "blur(3px)",
+        };
+
+        ctx.save();
+        ctx.translate(canvas.width / 2, canvas.height / 2);
+        ctx.rotate((normalizedRot * Math.PI) / 180);
+        ctx.scale(flipH ? -1 : 1, flipV ? -1 : 1);
+        ctx.filter = filterMap[filterMode] || "none";
+        ctx.drawImage(img, -safeW / 2, -safeH / 2, safeW, safeH);
+        ctx.restore();
+
+        if (watermarkText.trim()) {
+          const fontSize = Math.max(18, Math.round(Math.min(canvas.width, canvas.height) * 0.06));
+          ctx.save();
+          ctx.font = `700 ${fontSize}px system-ui, -apple-system, sans-serif`;
+          ctx.fillStyle = "rgba(255, 255, 255, 0.65)";
+          ctx.strokeStyle = "rgba(15, 23, 42, 0.55)";
+          ctx.lineWidth = Math.max(2, Math.round(fontSize * 0.08));
+          ctx.textAlign = "right";
+          ctx.textBaseline = "bottom";
+          const pad = Math.round(fontSize * 0.6);
+          const x = canvas.width - pad;
+          const y = canvas.height - pad;
+          ctx.strokeText(watermarkText.trim(), x, y);
+          ctx.fillText(watermarkText.trim(), x, y);
+          ctx.restore();
+        }
+
         canvas.toBlob(
           (blob) => {
             setProcessing(false);
             if (!blob) {
-              setErrorMsg(
-                isHi ? "इमेज प्रोसेस नहीं हो सकी।" : "Failed to generate output image."
-              );
+              setErrorMsg(isHi ? "इमेज प्रोसेस नहीं हो सकी।" : "Failed to generate output image.");
               return;
             }
             if (resultUrl) URL.revokeObjectURL(resultUrl);
@@ -156,8 +192,8 @@ export default function ImageToolsWorkspace({ tool, lang = "en" }) {
             setResultSize(blob.size);
             setStatusMsg(
               isHi
-                ? `तैयार है (${safeW}×${safeH}, ${formatBytes(blob.size)}).`
-                : `Processed (${safeW}×${safeH}, ${formatBytes(blob.size)}).`
+                ? `तैयार है (${canvas.width}×${canvas.height}, ${formatBytes(blob.size)}).`
+                : `Processed (${canvas.width}×${canvas.height}, ${formatBytes(blob.size)}).`
             );
           },
           format,
@@ -186,8 +222,14 @@ export default function ImageToolsWorkspace({ tool, lang = "en" }) {
     setOrigDims({ width: 0, height: 0 });
     setWidth(800);
     setHeight(600);
+    setRotation(0);
+    setFlipH(false);
+    setFlipV(false);
+    setFilterMode("none");
+    setWatermarkText("");
     setErrorMsg("");
     setStatusMsg("");
+    if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   const extMap = {
@@ -206,6 +248,7 @@ export default function ImageToolsWorkspace({ tool, lang = "en" }) {
             <span>{isHi ? "इमेज फ़ाइल चुनें (अधिकतम 15 MB)" : "Choose Image File (Max 15 MB)"}</span>
           </label>
           <input
+            ref={fileInputRef}
             id="img-file-input"
             type="file"
             accept="image/*"
@@ -260,6 +303,47 @@ export default function ImageToolsWorkspace({ tool, lang = "en" }) {
           </div>
 
           <div className="form-group">
+            <label htmlFor="img-rotation">{isHi ? "रोटेशन" : "Rotation"}</label>
+            <select
+              id="img-rotation"
+              className="select-input"
+              value={rotation}
+              onChange={(e) => setRotation(Number(e.target.value))}
+            >
+              <option value={0}>0°</option>
+              <option value={90}>90°</option>
+              <option value={180}>180°</option>
+              <option value={270}>270°</option>
+            </select>
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="img-filter">{isHi ? "फ़िल्टर" : "Filter"}</label>
+            <select
+              id="img-filter"
+              className="select-input"
+              value={filterMode}
+              onChange={(e) => setFilterMode(e.target.value)}
+            >
+              <option value="none">{isHi ? "कोई नहीं" : "None"}</option>
+              <option value="grayscale">{isHi ? "ग्रेस्केल (B&W)" : "Grayscale"}</option>
+              <option value="sepia">Sepia</option>
+              <option value="blur">Blur</option>
+            </select>
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="img-watermark">{isHi ? "वॉटरमार्क" : "Watermark"}</label>
+            <input
+              id="img-watermark"
+              type="text"
+              value={watermarkText}
+              onChange={(e) => setWatermarkText(e.target.value)}
+              placeholder={isHi ? "जैसे Global Tech Tools" : "e.g. Global Tech Tools"}
+            />
+          </div>
+
+          <div className="form-group">
             <label htmlFor="img-format">{isHi ? "आउटपुट फ़ॉर्मेट" : "Output Format"}</label>
             <select
               id="img-format"
@@ -291,7 +375,7 @@ export default function ImageToolsWorkspace({ tool, lang = "en" }) {
           </div>
         </div>
 
-        <div className="form-group">
+        <div className="action-row" style={{ marginBottom: "14px" }}>
           <label className="checkbox-label">
             <input
               type="checkbox"
@@ -299,6 +383,14 @@ export default function ImageToolsWorkspace({ tool, lang = "en" }) {
               onChange={(e) => setKeepAspect(e.target.checked)}
             />
             <span>{isHi ? "आस्पेक्ट रेशियो लॉक रखें" : "Lock Aspect Ratio"}</span>
+          </label>
+          <label className="checkbox-label">
+            <input type="checkbox" checked={flipH} onChange={(e) => setFlipH(e.target.checked)} />
+            <span>{isHi ? "हॉरिज़ॉन्टल फ़्लिप" : "Flip Horizontal"}</span>
+          </label>
+          <label className="checkbox-label">
+            <input type="checkbox" checked={flipV} onChange={(e) => setFlipV(e.target.checked)} />
+            <span>{isHi ? "वर्टिकल फ़्लिप" : "Flip Vertical"}</span>
           </label>
         </div>
 
@@ -345,11 +437,7 @@ export default function ImageToolsWorkspace({ tool, lang = "en" }) {
               ? "मूल इमेज प्रिव्यू"
               : "Source Preview"}
           </div>
-          <img
-            src={resultUrl || sourceUrl}
-            alt={fileName}
-            className="resized-preview"
-          />
+          <img src={resultUrl || sourceUrl} alt={fileName} className="resized-preview" />
         </div>
       )}
 

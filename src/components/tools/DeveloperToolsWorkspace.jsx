@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Braces, Code2, Hash, KeyRound, Sparkles } from "lucide-react";
 import WorkspaceToolbar from "./shared/WorkspaceToolbar";
 
@@ -59,8 +59,9 @@ function encodeBase64Utf8(str) {
 }
 
 function decodeBase64Utf8(b64) {
-  const clean = b64.trim();
-  const bin = atob(clean);
+  const clean = b64.trim().replace(/-/g, "+").replace(/_/g, "/");
+  const padded = clean + "=".repeat((4 - (clean.length % 4)) % 4);
+  const bin = atob(padded);
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i += 1) {
     bytes[i] = bin.charCodeAt(i);
@@ -68,14 +69,96 @@ function decodeBase64Utf8(b64) {
   return new TextDecoder().decode(bytes);
 }
 
+function csvToJsonText(csv) {
+  const lines = csv
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (lines.length < 2) throw new Error("Provide header and at least one row.");
+  const headers = lines[0].split(",").map((h) => h.trim());
+  const rows = lines.slice(1).map((line) => {
+    const cols = line.split(",").map((c) => c.trim());
+    return headers.reduce((acc, key, idx) => {
+      acc[key || `col_${idx + 1}`] = cols[idx] ?? "";
+      return acc;
+    }, {});
+  });
+  return JSON.stringify(rows, null, 2);
+}
+
+function jsonToCsvText(jsonStr) {
+  const data = JSON.parse(jsonStr);
+  const list = Array.isArray(data) ? data : [data];
+  if (!list.length) return "";
+  const headers = Array.from(
+    list.reduce((set, row) => {
+      if (row && typeof row === "object") {
+        Object.keys(row).forEach((k) => set.add(k));
+      }
+      return set;
+    }, new Set())
+  );
+  const escapeCsv = (v) => {
+    const s = String(v ?? "");
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const lines = [headers.map(escapeCsv).join(",")];
+  list.forEach((row) => {
+    lines.push(headers.map((h) => escapeCsv(row?.[h])).join(","));
+  });
+  return lines.join("\n");
+}
+
+function decodeJwtText(token) {
+  const parts = String(token || "").trim().split(".");
+  if (parts.length < 2) throw new Error("JWT must have header.payload.signature parts.");
+  const header = JSON.parse(decodeBase64Utf8(parts[0]));
+  const payload = JSON.parse(decodeBase64Utf8(parts[1]));
+  return JSON.stringify({ header, payload }, null, 2);
+}
+
+function encodeHtmlEntities(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function decodeHtmlEntities(str) {
+  const el = document.createElement("textarea");
+  el.innerHTML = String(str);
+  return el.value;
+}
+
+function getDefaultInputForTool(toolId) {
+  const id = String(toolId || "").toLowerCase();
+  if (id.includes("csv-to-json")) return "name,role\nAtul,Developer\nPriya,Designer";
+  if (id.includes("json-to-csv")) return '[{"name":"Atul","role":"Developer"}]';
+  if (id.includes("jwt")) return "eyJhbGciOiJub25lIn0.eyJzdWIiOiIxMjMiLCJuYW1lIjoiQXR1bCJ9.";
+  if (id.includes("timestamp")) return String(Math.floor(Date.now() / 1000));
+  if (id.includes("css-minifier")) return ".card {\n  padding: 16px;\n  margin: 0;\n}";
+  return '{\n  "platform": "Global Tech Tools",\n  "active": true\n}';
+}
+
 export default function DeveloperToolsWorkspace({ tool, lang = "en" }) {
   const isHi = lang === "hi";
-  const [input, setInput] = useState('{\n  "platform": "Global Tech Tools",\n  "active": true\n}');
+  const toolId = String(tool?.id || "").toLowerCase();
+
+  const [input, setInput] = useState(() => getDefaultInputForTool(toolId));
   const [output, setOutput] = useState("");
   const [pwdLength, setPwdLength] = useState(16);
   const [pwdSymbols, setPwdSymbols] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
   const [statusMsg, setStatusMsg] = useState("");
+
+  useEffect(() => {
+    setInput(getDefaultInputForTool(toolId));
+    setOutput("");
+    setErrorMsg("");
+    setStatusMsg("");
+  }, [toolId]);
 
   const handleFormatJson = () => {
     setErrorMsg("");
@@ -85,11 +168,7 @@ export default function DeveloperToolsWorkspace({ tool, lang = "en" }) {
       setOutput(JSON.stringify(parsed, null, 2));
       setStatusMsg(isHi ? "JSON सफलतापूर्वक फ़ॉर्मेट हो गया।" : "Valid JSON formatted.");
     } catch (err) {
-      setErrorMsg(
-        isHi
-          ? `अमान्य JSON: ${err.message}`
-          : `Invalid JSON: ${err.message}`
-      );
+      setErrorMsg(isHi ? `अमान्य JSON: ${err.message}` : `Invalid JSON: ${err.message}`);
     }
   };
 
@@ -101,11 +180,7 @@ export default function DeveloperToolsWorkspace({ tool, lang = "en" }) {
       setOutput(JSON.stringify(parsed));
       setStatusMsg(isHi ? "JSON मिनिफ़ाई हो गया।" : "JSON minified.");
     } catch (err) {
-      setErrorMsg(
-        isHi
-          ? `अमान्य JSON: ${err.message}`
-          : `Invalid JSON: ${err.message}`
-      );
+      setErrorMsg(isHi ? `अमान्य JSON: ${err.message}` : `Invalid JSON: ${err.message}`);
     }
   };
 
@@ -127,9 +202,7 @@ export default function DeveloperToolsWorkspace({ tool, lang = "en" }) {
       setOutput(decodeBase64Utf8(input));
       setStatusMsg(isHi ? "Base64 डिकोड पूरा हुआ।" : "Decoded from Base64.");
     } catch {
-      setErrorMsg(
-        isHi ? "अमान्य Base64 इनपुट।" : "Invalid Base64 input string."
-      );
+      setErrorMsg(isHi ? "अमान्य Base64 इनपुट।" : "Invalid Base64 input string.");
     }
   };
 
@@ -149,6 +222,84 @@ export default function DeveloperToolsWorkspace({ tool, lang = "en" }) {
     } catch {
       setErrorMsg(isHi ? "अमान्य URL एन्कोडेड टेक्स्ट।" : "Invalid URL-encoded string.");
     }
+  };
+
+  const handleCsvToJson = () => {
+    setErrorMsg("");
+    setStatusMsg("");
+    try {
+      setOutput(csvToJsonText(input));
+      setStatusMsg(isHi ? "CSV से JSON तैयार है।" : "Converted CSV to JSON.");
+    } catch (err) {
+      setErrorMsg(err.message || (isHi ? "CSV रूपांतरण विफल।" : "CSV conversion failed."));
+    }
+  };
+
+  const handleJsonToCsv = () => {
+    setErrorMsg("");
+    setStatusMsg("");
+    try {
+      setOutput(jsonToCsvText(input));
+      setStatusMsg(isHi ? "JSON से CSV तैयार है।" : "Converted JSON to CSV.");
+    } catch (err) {
+      setErrorMsg(err.message || (isHi ? "JSON से CSV विफल।" : "JSON to CSV failed."));
+    }
+  };
+
+  const handleJwtDecode = () => {
+    setErrorMsg("");
+    setStatusMsg("");
+    try {
+      setOutput(decodeJwtText(input));
+      setStatusMsg(isHi ? "JWT डिकोड हो गया।" : "Decoded JWT header & payload.");
+    } catch (err) {
+      setErrorMsg(err.message || (isHi ? "अमान्य JWT टोकन।" : "Invalid JWT token."));
+    }
+  };
+
+  const handleTimestampConvert = () => {
+    setErrorMsg("");
+    setStatusMsg("");
+    const raw = input.trim();
+    if (/^\d{10,13}$/.test(raw)) {
+      const ms = raw.length === 10 ? Number(raw) * 1000 : Number(raw);
+      setOutput(new Date(ms).toISOString());
+      setStatusMsg(isHi ? "Timestamp से ISO तारीख बनी।" : "Converted Unix timestamp to ISO.");
+      return;
+    }
+    const parsed = Date.parse(raw);
+    if (Number.isNaN(parsed)) {
+      setErrorMsg(isHi ? "मान्य Unix timestamp या तारीख दें।" : "Enter a valid Unix timestamp or date.");
+      return;
+    }
+    setOutput(String(Math.floor(parsed / 1000)));
+    setStatusMsg(isHi ? "तारीख से Unix timestamp बना।" : "Converted date to Unix timestamp.");
+  };
+
+  const handleHtmlEscape = () => {
+    setErrorMsg("");
+    setStatusMsg("");
+    setOutput(encodeHtmlEntities(input));
+    setStatusMsg(isHi ? "HTML entities एन्कोड हो गईं।" : "HTML entities encoded.");
+  };
+
+  const handleHtmlUnescape = () => {
+    setErrorMsg("");
+    setStatusMsg("");
+    setOutput(decodeHtmlEntities(input));
+    setStatusMsg(isHi ? "HTML entities डिकोड हो गईं।" : "HTML entities decoded.");
+  };
+
+  const handleMinifyCss = () => {
+    setErrorMsg("");
+    setStatusMsg("");
+    const minified = String(input)
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/\s+/g, " ")
+      .replace(/\s*([{}:;,])\s*/g, "$1")
+      .trim();
+    setOutput(minified);
+    setStatusMsg(isHi ? "CSS मिनिफ़ाई हो गई।" : "CSS minified.");
   };
 
   const handleUuid = () => {
@@ -171,9 +322,7 @@ export default function DeveloperToolsWorkspace({ tool, lang = "en" }) {
     try {
       const hex = await computeHash(algo, input);
       setOutput(hex);
-      setStatusMsg(
-        isHi ? `${algo} हैश जनरेट हो गया।` : `${algo} hash generated.`
-      );
+      setStatusMsg(isHi ? `${algo} हैश जनरेट हो गया।` : `${algo} hash generated.`);
     } catch (err) {
       setErrorMsg(err.message || (isHi ? "हैश बनाने में त्रुटि।" : "Hash failed."));
     }
@@ -202,8 +351,8 @@ export default function DeveloperToolsWorkspace({ tool, lang = "en" }) {
           }}
           placeholder={
             isHi
-              ? "JSON, टेक्स्ट या URL यहाँ डालें..."
-              : "Paste JSON, text, or URL here..."
+              ? "JSON, CSV, JWT, टेक्स्ट या URL यहाँ डालें..."
+              : "Paste JSON, CSV, JWT, text, or URL here..."
           }
         />
       </div>
@@ -244,18 +393,17 @@ export default function DeveloperToolsWorkspace({ tool, lang = "en" }) {
           <Code2 size={15} />
           <span>{isHi ? "JSON मिनिफ़ाई" : "Minify JSON"}</span>
         </button>
-        <button type="button" className="clear-btn" onClick={handleBase64Encode}>
-          Base64 Encode
-        </button>
-        <button type="button" className="clear-btn" onClick={handleBase64Decode}>
-          Base64 Decode
-        </button>
-        <button type="button" className="clear-btn" onClick={handleUrlEncode}>
-          URL Encode
-        </button>
-        <button type="button" className="clear-btn" onClick={handleUrlDecode}>
-          URL Decode
-        </button>
+        <button type="button" className="clear-btn" onClick={handleCsvToJson}>CSV → JSON</button>
+        <button type="button" className="clear-btn" onClick={handleJsonToCsv}>JSON → CSV</button>
+        <button type="button" className="clear-btn" onClick={handleJwtDecode}>JWT Decode</button>
+        <button type="button" className="clear-btn" onClick={handleTimestampConvert}>Timestamp</button>
+        <button type="button" className="clear-btn" onClick={handleBase64Encode}>Base64 Encode</button>
+        <button type="button" className="clear-btn" onClick={handleBase64Decode}>Base64 Decode</button>
+        <button type="button" className="clear-btn" onClick={handleUrlEncode}>URL Encode</button>
+        <button type="button" className="clear-btn" onClick={handleUrlDecode}>URL Decode</button>
+        <button type="button" className="clear-btn" onClick={handleHtmlEscape}>HTML Escape</button>
+        <button type="button" className="clear-btn" onClick={handleHtmlUnescape}>HTML Unescape</button>
+        <button type="button" className="clear-btn" onClick={handleMinifyCss}>Minify CSS</button>
         <button type="button" className="clear-btn" onClick={handleUuid}>
           <Sparkles size={15} />
           <span>UUID v4</span>
