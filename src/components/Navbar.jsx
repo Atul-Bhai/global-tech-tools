@@ -36,13 +36,13 @@ export default function Navbar({
 
   const items = [
     { id: "home", label: nav.home || (isHi ? "होम" : "Home"), href: "/" },
-    { id: "all-tools", label: nav.allTools || (isHi ? "सभी टूल्स" : "All Tools"), href: "/all-tools" },
+    { id: "all-tools", label: nav.allTools || (isHi ? "टूल्स" : "Tools"), href: "/all-tools" },
     { id: "categories", label: nav.categories || (isHi ? "कैटेगरी" : "Categories"), href: "/categories" },
     { id: "popular", label: nav.popular || (isHi ? "लोकप्रिय" : "Popular"), href: "/popular" },
     { id: "trending", label: nav.trending || (isHi ? "ट्रेंडिंग" : "Trending"), href: "/trending" },
     { id: "blog", label: nav.blog || (isHi ? "ब्लॉग" : "Blog"), href: "/blog" },
-    { id: "about", label: nav.about || (isHi ? "हमारे बारे में" : "About"), href: "/about" },
-    { id: "contact", label: nav.contact || (isHi ? "संपर्क करें" : "Contact"), href: "/contact" },
+    { id: "about", label: nav.about || (isHi ? "अबाउट" : "About"), href: "/about" },
+    { id: "contact", label: nav.contact || (isHi ? "संपर्क" : "Contact"), href: "/contact" },
   ];
 
   const currentLogo = LOGO_CANDIDATES[logoIdx] || null;
@@ -56,7 +56,7 @@ export default function Navbar({
 
   return (
     <header className="navbar" data-theme={theme}>
-      <div className="container nav-inner">
+      <div className="container nav-inner nav-single-row">
         <a
           href="/"
           className="brand"
@@ -78,7 +78,7 @@ export default function Navbar({
               <BrandMark />
             )}
           </span>
-          <span>{brand}</span>
+          <span className="brand-text">{brand}</span>
         </a>
 
         {!hideUserControls && (
@@ -93,18 +93,96 @@ export default function Navbar({
                 {item.label}
               </a>
             ))}
+          </nav>
+        )}
 
+        <div className="nav-actions">
+          {!hideUserControls && (
+            <div className="nav-auth-combo">
+              <button
+                type="button"
+                className={`nav-combo-btn ${activeNav === "page-login" ? "active" : ""}`}
+                onClick={() => {
+                  setMobileOpen(false);
+                  onOpenLogin?.();
+                }}
+              >
+                {user && <User size={14} />}
+                <span>{accountLabel}</span>
+              </button>
+
+              <span className="nav-combo-divider" />
+
+              {user ? (
+                <button
+                  type="button"
+                  className="nav-combo-btn danger"
+                  onClick={() => {
+                    setMobileOpen(false);
+                    onLogout?.();
+                  }}
+                >
+                  {isHi ? "लॉगआउट" : "Logout"}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className={`nav-combo-btn primary ${activeNav === "page-signup" ? "active" : ""}`}
+                  onClick={() => {
+                    setMobileOpen(false);
+                    onOpenSignup?.();
+                  }}
+                >
+                  {nav.signup || (isHi ? "साइन अप" : "Sign Up")}
+                </button>
+              )}
+            </div>
+          )}
+
+          <button
+            type="button"
+            className="theme-btn"
+            aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+            title={isDark ? (isHi ? "लाइट मोड" : "Light Mode") : (isHi ? "डार्क मोड" : "Dark Mode")}
+            onClick={() => onToggleTheme?.()}
+          >
+            {isDark ? <Sun size={15} /> : <Moon size={15} />}
+          </button>
+
+          <button type="button" className="lang-btn" onClick={() => onToggleLang?.()}>
+            <Globe size={15} />
+            <span>{lang === "en" ? "HI" : "EN"}</span>
+          </button>
+
+          <button
+            type="button"
+            className="mobile-menu-btn"
+            aria-label="Toggle navigation menu"
+            aria-expanded={mobileOpen}
+            onClick={() => setMobileOpen((prev) => !prev)}
+          >
+            {mobileOpen ? <X size={18} /> : <Menu size={18} />}
+          </button>
+        </div>
+      </div>
+
+      {mobileOpen && !hideUserControls && (
+        <div className="mobile-nav-drawer">
+          {items.map((item) => (
+            <a
+              key={item.id}
+              href={item.href}
+              className={`nav-link ${activeNav === item.id ? "active" : ""}`}
+              onClick={(e) => handleItemClick(e, item.id)}
+            >
+              {item.label}
+            </a>
+          ))}
+
+          <div className="nav-auth-combo" style={{ marginTop: "6px" }}>
             <button
               type="button"
-              className={`nav-link ${activeNav === "page-login" ? "active" : ""}`}
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "5px",
-                background: activeNav === "page-login" ? undefined : "transparent",
-                border: "none",
-                cursor: "pointer",
-              }}
+              className="nav-combo-btn"
               onClick={() => {
                 setMobileOpen(false);
                 onOpenLogin?.();
@@ -114,151 +192,32 @@ export default function Navbar({
               <span>{accountLabel}</span>
             </button>
 
-            {!user && (
-              <button
-                type="button"
-                className={`nav-link ${activeNav === "page-signup" ? "active" : ""}`}
-                style={{
-                  background: "transparent",
-                  border: "none",
-                  cursor: "pointer",
-                }}
-                onClick={() => {
-                  setMobileOpen(false);
-                  onOpenSignup?.();
-                }}
-              >
-                <span>{nav.signup || (isHi ? "साइन अप" : "Sign Up")}</span>
-              </button>
-            )}
+            <span className="nav-combo-divider" />
 
-            {user && (
+            {user ? (
               <button
                 type="button"
-                className="nav-link"
-                style={{
-                  background: "transparent",
-                  border: "none",
-                  cursor: "pointer",
-                }}
+                className="nav-combo-btn danger"
                 onClick={() => {
                   setMobileOpen(false);
                   onLogout?.();
                 }}
               >
-                <span>{isHi ? "लॉगआउट" : "Logout"}</span>
+                {isHi ? "लॉगआउट" : "Logout"}
               </button>
-            )}
-          </nav>
-        )}
-
-        <div className="nav-actions" style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-          <button
-            type="button"
-            className="theme-btn"
-            aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
-            title={isDark ? (isHi ? "लाइट मोड" : "Light Mode") : (isHi ? "डार्क मोड" : "Dark Mode")}
-            onClick={() => onToggleTheme?.()}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              padding: "6px 10px",
-              borderRadius: "8px",
-              cursor: "pointer",
-            }}
-          >
-            {isDark ? <Sun size={15} /> : <Moon size={15} />}
-          </button>
-
-          <button type="button" className="lang-btn" onClick={() => onToggleLang?.()}>
-            <Globe size={15} />
-            <span>{lang === "en" ? "हिंदी" : "English"}</span>
-          </button>
-
-          <button
-            type="button"
-            className="mobile-menu-btn"
-            aria-label="Toggle navigation menu"
-            aria-expanded={mobileOpen}
-            onClick={() => setMobileOpen((prev) => !prev)}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              padding: "6px 8px",
-              borderRadius: "8px",
-              cursor: "pointer",
-            }}
-          >
-            {mobileOpen ? <X size={18} /> : <Menu size={18} />}
-          </button>
-        </div>
-      </div>
-
-      {mobileOpen && (
-        <div
-          className="mobile-nav-drawer"
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: "6px",
-            padding: "12px 16px 16px",
-            borderTop: "1px solid rgba(148, 163, 184, 0.2)",
-          }}
-        >
-          {!hideUserControls && (
-            <>
-              {items.map((item) => (
-                <a
-                  key={item.id}
-                  href={item.href}
-                  className={`nav-link ${activeNav === item.id ? "active" : ""}`}
-                  onClick={(e) => handleItemClick(e, item.id)}
-                >
-                  {item.label}
-                </a>
-              ))}
-
+            ) : (
               <button
                 type="button"
-                className="nav-link"
-                style={{ textAlign: "left", background: "transparent", border: "none", cursor: "pointer" }}
+                className="nav-combo-btn primary"
                 onClick={() => {
                   setMobileOpen(false);
-                  onOpenLogin?.();
+                  onOpenSignup?.();
                 }}
               >
-                {accountLabel}
+                {nav.signup || (isHi ? "साइन अप" : "Sign Up")}
               </button>
-
-              {!user ? (
-                <button
-                  type="button"
-                  className="nav-link"
-                  style={{ textAlign: "left", background: "transparent", border: "none", cursor: "pointer" }}
-                  onClick={() => {
-                    setMobileOpen(false);
-                    onOpenSignup?.();
-                  }}
-                >
-                  {nav.signup || (isHi ? "साइन अप" : "Sign Up")}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="nav-link"
-                  style={{ textAlign: "left", background: "transparent", border: "none", cursor: "pointer" }}
-                  onClick={() => {
-                    setMobileOpen(false);
-                    onLogout?.();
-                  }}
-                >
-                  {isHi ? "लॉगआउट" : "Logout"}
-                </button>
-              )}
-            </>
-          )}
+            )}
+          </div>
         </div>
       )}
     </header>

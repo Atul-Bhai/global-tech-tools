@@ -4,6 +4,7 @@ import { LEGAL_PAGES } from "./data/legalData";
 import { applyPageSeo } from "./utils/seo";
 import Navbar from "./components/Navbar";
 import HeroSearch from "./components/HeroSearch";
+import OverviewChartCard from "./components/OverviewChartCard";
 import CategoryGrid from "./components/CategoryGrid";
 import ToolSection from "./components/ToolSection";
 import BlogSection from "./components/BlogSection";
@@ -577,6 +578,12 @@ export default function App() {
           </>
         )}
 
+        <OverviewChartCard
+          totalTools={TOOLS.length}
+          categoriesCount={CATEGORIES.length}
+          lang={lang}
+        />
+
         <AffiliateBanner lang={lang} onTrackClick={handleAffiliateTrack} />
       </>
     );
@@ -599,7 +606,6 @@ export default function App() {
         onNavigate={handleNavClick}
         onOpenLogin={() => openSpecialPage("login")}
         onOpenSignup={() => openSpecialPage("signup")}
-        onOpenAdmin={() => openSpecialPage("admin")}
         onLogout={handleLogout}
       />
 
