@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Globe, Menu, Moon, Sun, User, X } from "lucide-react";
+import { Globe, Menu, Moon, Shield, Sun, User, X } from "lucide-react";
 
 const LOGO_CANDIDATES = ["/logo.jpeg", "/logo.jpg", "/logo.png"];
 
@@ -27,6 +27,7 @@ export default function Navbar({
   onNavigate,
   onOpenLogin,
   onOpenSignup,
+  onOpenAdmin,
   onLogout,
 }) {
   const [logoIdx, setLogoIdx] = useState(0);
@@ -47,6 +48,8 @@ export default function Navbar({
 
   const currentLogo = LOGO_CANDIDATES[logoIdx] || null;
   const accountLabel = user?.name ? user.name : nav.login || (isHi ? "लॉगिन" : "Login");
+  const role = String(user?.role || "").trim().toLowerCase();
+  const isAdminUser = role === "admin" || role === "super_admin";
 
   const handleItemClick = (e, id) => {
     e.preventDefault();
@@ -136,6 +139,23 @@ export default function Navbar({
                   {nav.signup || (isHi ? "साइन अप" : "Sign Up")}
                 </button>
               )}
+
+              {isAdminUser && (
+                <>
+                  <span className="nav-combo-divider" />
+                  <button
+                    type="button"
+                    className="nav-combo-btn"
+                    onClick={() => {
+                      setMobileOpen(false);
+                      onOpenAdmin?.();
+                    }}
+                  >
+                    <Shield size={14} />
+                    <span>{isHi ? "एडमिन" : "Admin"}</span>
+                  </button>
+                </>
+              )}
             </div>
           )}
 
@@ -216,6 +236,23 @@ export default function Navbar({
               >
                 {nav.signup || (isHi ? "साइन अप" : "Sign Up")}
               </button>
+            )}
+
+            {isAdminUser && (
+              <>
+                <span className="nav-combo-divider" />
+                <button
+                  type="button"
+                  className="nav-combo-btn"
+                  onClick={() => {
+                    setMobileOpen(false);
+                    onOpenAdmin?.();
+                  }}
+                >
+                  <Shield size={14} />
+                  <span>{isHi ? "एडमिन" : "Admin"}</span>
+                </button>
+              </>
             )}
           </div>
         </div>
