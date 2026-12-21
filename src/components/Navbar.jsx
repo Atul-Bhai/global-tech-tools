@@ -57,6 +57,18 @@ export default function Navbar({
     onNavigate?.(id);
   };
 
+  const handleAdminClick = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setMobileOpen(false);
+    if (typeof onOpenAdmin === "function") {
+      onOpenAdmin();
+      return;
+    }
+    window.history.pushState({}, "", "/admin");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  };
+
   return (
     <header className="navbar" data-theme={theme}>
       <div className="container nav-inner nav-single-row">
@@ -145,11 +157,8 @@ export default function Navbar({
                   <span className="nav-combo-divider" />
                   <button
                     type="button"
-                    className="nav-combo-btn"
-                    onClick={() => {
-                      setMobileOpen(false);
-                      onOpenAdmin?.();
-                    }}
+                    className={`nav-combo-btn ${activeNav === "page-admin" ? "active" : ""}`}
+                    onClick={handleAdminClick}
                   >
                     <Shield size={14} />
                     <span>{isHi ? "एडमिन" : "Admin"}</span>
@@ -244,10 +253,7 @@ export default function Navbar({
                 <button
                   type="button"
                   className="nav-combo-btn"
-                  onClick={() => {
-                    setMobileOpen(false);
-                    onOpenAdmin?.();
-                  }}
+                  onClick={handleAdminClick}
                 >
                   <Shield size={14} />
                   <span>{isHi ? "एडमिन" : "Admin"}</span>

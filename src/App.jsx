@@ -606,6 +606,7 @@ export default function App() {
         onNavigate={handleNavClick}
         onOpenLogin={() => openSpecialPage("login")}
         onOpenSignup={() => openSpecialPage("signup")}
+        onOpenAdmin={() => openSpecialPage("admin")}
         onLogout={handleLogout}
       />
 

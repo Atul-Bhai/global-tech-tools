@@ -236,12 +236,22 @@ html.dark .navbar {
   color: var(--primary);
 }
 
+.nav-combo-btn.active {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
 .nav-combo-btn.primary {
   background: linear-gradient(135deg, var(--primary), var(--accent));
   color: #ffffff;
 }
 
 .nav-combo-btn.danger {
+  color: var(--danger);
+}
+
+.nav-combo-btn.danger:hover {
+  background: var(--danger-soft);
   color: var(--danger);
 }
 
